@@ -576,40 +576,161 @@ body,
   -webkit-text-fill-color: #1a1a1a !important;
   font-weight: 700 !important;
 }
-/* ================= 📱 手机端响应式完美适配 + 触控防误触补丁 ================= */
+/* ================= 📱 手机端响应式完美适配 + 触控防误触终极补丁 ================= */
 .sticker-item, #cropBox, #cropHandle {
-  touch-action: none; /* 防止手机拖动贴纸/裁剪框时触发整个页面上下滑动 */
+  touch-action: none;
 }
 
 @media (max-width: 768px) {
-  /* 顶栏紧凑化，绝不换行遮挡 */
+  /* 1. 用 100dvh 解决手机浏览器地址栏/底部工具栏挤占高度的问题 */
+  body, .main-workspace {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+  }
+
+  /* 2. 顶栏双排/紧凑自适应：绝不挤出屏幕，保证【贴小贴纸】100% 戳得到！ */
   .topbar {
-    top: 8px; left: 8px; right: 8px; height: 46px; padding: 0 10px;
+    top: 6px !important;
+    left: 6px !important;
+    right: 6px !important;
+    height: auto !important;
+    min-height: 44px !important;
+    padding: 6px 10px !important;
+    border-radius: 18px !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    z-index: 1000 !important;
   }
-  .brand-title { font-size: 13px; max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .topbar .btn-sm { padding: 4px 8px; font-size: 11px; }
-  .topbar-center-nav, .topbar-right { gap: 4px; }
 
-  /* 工作区与抽屉式侧边栏（手机上变成悬浮抽屉，不挤占聊天窗口） */
-  .main-workspace { padding: 62px 8px 8px; gap: 0; }
+  .brand-left {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 13px !important;
+    max-width: none !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-right {
+    gap: 4px !important;
+  }
+
+  /* 中间三个核心按钮（换角色、设置、贴小贴纸）在第二排均分铺开，手指超好点！ */
+  .topbar-center-nav {
+    order: 3;
+    width: 100% !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding-top: 4px;
+    border-top: 1px dashed var(--border-subtle);
+  }
+
+  .topbar-center-nav .btn {
+    flex: 1 !important;
+    padding: 5px 6px !important;
+    font-size: 11.5px !important;
+    justify-content: center !important;
+  }
+
+  .topbar .btn-sm {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+
+  /* 3. 工作区顶部留足双排顶栏空间，底部留出安全距离 */
+  .main-workspace {
+    padding: 92px 8px calc(8px + env(safe-area-inset-bottom)) !important;
+    gap: 0 !important;
+  }
+
   .chat-sidebar {
-    position: fixed; top: 62px; left: 8px; bottom: 8px; width: 250px; z-index: 880;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+    position: fixed !important;
+    top: 92px !important;
+    left: 8px !important;
+    bottom: 8px !important;
+    width: 250px !important;
+    z-index: 980 !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
   }
-  .chat-sidebar.collapsed { transform: translateX(-115%); width: 250px; opacity: 0; }
+  .chat-sidebar.collapsed {
+    transform: translateX(-115%);
+    width: 250px !important;
+    opacity: 0;
+  }
 
-  /* 聊天气泡与输入框加宽 */
-  .chat-messages { padding: 14px 10px; gap: 14px; }
-  .msg-row { max-width: 90%; }
-  .chat-input-area { padding: 10px; }
-  .chat-textarea { font-size: 16px; } /* 防止 iOS Safari 点击输入框自动放大页面 */
+  /* 4. 聊天消息区 & 底部输入框完整显示，绝不被裁切！ */
+  .chat-stage-header {
+    padding: 8px 12px !important;
+  }
+  .chat-messages {
+    padding: 12px 10px !important;
+    gap: 12px !important;
+  }
+  .msg-row {
+    max-width: 92% !important;
+  }
 
-  /* 手机端浮层与控制条适配 */
-  .overlay-page { padding: 66px 10px 30px; }
-  .otome-card, .otome-add-card { width: calc(50% - 10px); min-height: 290px; padding: 10px; }
-  .hall-cards-row { gap: 12px; }
-  .otome-portrait-box { height: 185px; }
-  .sticker-drawer { right: 8px; left: 8px; width: auto; top: 62px; }
-  .sticker-controls { bottom: 12px; padding: 6px 12px; gap: 6px; justify-content: center; }
-  .cyber-dot-widget { bottom: 72px; left: 10px; } /* 避开底部输入框 */
+  .chat-input-area {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom)) !important;
+    background: var(--bg-card-solid);
+    flex-shrink: 0 !important;
+  }
+  .chat-input-row {
+    display: flex !important;
+    align-items: flex-end !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .chat-textarea {
+    flex: 1 1 auto !important;
+    min-width: 0 !important; /* 关键：防止输入框把发送按钮挤出屏幕 */
+    width: 100% !important;
+    min-height: 40px !important;
+    max-height: 100px !important;
+    padding: 8px 12px !important;
+    font-size: 16px !important; /* 防止 iOS 点击输入框自动放大页面 */
+    border-radius: 14px !important;
+  }
+  .chat-input-row .btn-orange {
+    flex-shrink: 0 !important;
+    padding: 9px 14px !important;
+    font-size: 13px !important;
+    height: 40px !important;
+  }
+
+  /* 5. 抽屉、浮层与贴纸控制条适配 */
+  .overlay-page {
+    padding: 96px 10px 30px !important;
+  }
+  .settings-drawer, .sticker-drawer {
+    top: 92px !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 104px) !important;
+    z-index: 1050 !important;
+  }
+  .otome-card, .otome-add-card {
+    width: calc(50% - 8px) !important;
+    min-height: 280px !important;
+    padding: 10px !important;
+  }
+  .hall-cards-row { gap: 12px !important; }
+  .otome-portrait-box { height: 180px !important; }
+  .sticker-controls {
+    bottom: 66px !important;
+    padding: 6px 10px !important;
+    gap: 6px !important;
+    justify-content: center !important;
+  }
+  .cyber-dot-widget {
+    bottom: 68px !important;
+    left: 10px !important;
+  }
 }
