@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>✦ 柑橘与蓝莓 · 复古日乙手账 AI 终端 v4 ✦</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand-left">
+    <button class="icon-tiny-btn" title="展开/收起聊天记录栏" onclick="toggleSidebar()">☰</button>
+    <div class="brand-title">🍊✦🫐 柑橘与蓝莓手账</div>
+  </div>
+  <nav class="topbar-center-nav">
+    <button class="btn btn-ghost btn-sm" id="navBtnChar" onclick="toggleOverlayPage('hall')">🎭 换角色</button>
+    <button class="btn btn-ghost btn-sm" id="navBtnSettings" onclick="toggleSettingsDrawer()">🎛️ 设置参数与API</button>
+    <button class="btn btn-ghost btn-sm" id="navBtnStickers" onclick="toggleStickerDrawer()">✦ 贴小贴纸</button>
+  </nav>
+  <div class="topbar-right">
+    <span id="saveToast" class="save-toast">✓ 已永久保存</span>
+    <button class="btn btn-ghost btn-sm" id="btnThemeToggle" onclick="toggleTheme()">🌙 暮色模式</button>
+  </div>
+</header>
+
+<div class="main-workspace">
+  <div class="sticker-canvas" id="canvas-chat"></div>
+  <aside class="retro-frame chat-sidebar" id="chatSidebar">
+    <div class="sidebar-header">
+      <span>📑 聊天记录</span>
+      <button class="btn btn-purple btn-sm" onclick="createNewSession()">+ 新对话</button>
+    </div>
+    <div class="session-list" id="sessionList"></div>
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost btn-sm" onclick="openCurrentCharSNS()">📱 打开 TA 的 SNS 主页</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportChatJSON()">💾 导出记录 JSON</button>
+    </div>
+  </aside>
+
+  <main class="retro-frame chat-stage">
+    <div class="chat-stage-header">
+      <div class="char-pill-trigger" onclick="openCurrentCharSNS()">
+        <div class="mini-avatar" id="chatHeaderAvatar">🍊</div>
+        <div>
+          <div class="char-header-name" id="chatHeaderName">橘子汽水</div>
+          <div class="char-header-sub" id="chatHeaderSub">点击头像查看 SNS 主页 ✦</div>
+        </div>
+      </div>
+      <div class="header-right-tools">
+        <span class="brand-badge" id="chatModeBadge">演示模式</span>
+        <button class="btn btn-ghost btn-sm" onclick="rerollLastMessage()">🎲 重生成</button>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-area">
+      <div class="chat-input-row">
+        <textarea class="chat-textarea" id="chatInput" rows="2" placeholder="和 TA 聊点什么吧...（支持自动渲染 AI 回复中的 ```html 代码块）" onkeydown="handleChatKeydown(event)"></textarea>
+        <button class="btn btn-orange" onclick="sendMessage()">发送 ✦</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 浮层1：选人大厅 -->
+<section class="overlay-page" id="overlay-hall">
+  <div class="sticker-canvas" id="canvas-hall"></div>
+  <div class="hall-container">
+    <div class="hall-top-bar">
+      <button class="btn btn-ghost btn-sm" onclick="closeAllOverlays()">◀ 返回聊天界面</button>
+      <span class="sub-hint">点击角色卡进入 TA 的 SNS 主页，或直接点“直接开聊”</span>
+    </div>
+    <div class="hall-cards-row" id="hallCardsRow"></div>
+  </div>
+</section>
+
+<!-- 浮层2：SNS 主页 -->
+<section class="overlay-page" id="overlay-sns">
+  <div class="sticker-canvas" id="canvas-sns"></div>
+  <div class="sns-container">
+    <div class="sns-top-nav">
+      <div class="btn-group">
+        <button class="btn btn-ghost btn-sm" onclick="toggleOverlayPage('hall')">◀ 返回选人大厅</button>
+        <button class="btn btn-ghost btn-sm" onclick="closeAllOverlays()">✕ 回到聊天</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-ghost btn-sm" onclick="toggleAccentColor()">🎨 切换橙/紫框色</button>
+        <button class="btn btn-orange" onclick="confirmSwitchToChar()">💬 切换为当前聊天对象 ➔</button>
+      </div>
+    </div>
+    <div class="retro-frame sns-profile-card">
+      <div class="sns-banner" id="snsBannerBox"></div>
+      <div class="sns-avatar-row">
+        <div class="sns-avatar-left">
+          <div class="sns-avatar" id="snsAvatarBox"></div>
+          <div class="sns-meta-fields">
+            <input class="sns-name-input" id="snsNameInput" oninput="saveCurrentCharMeta()">
+            <input class="sns-handle-input" id="snsHandleInput" oninput="saveCurrentCharMeta()">
+          </div>
+        </div>
+        <span class="brand-badge" id="snsThemeBadge">🍊 暖橙系档案</span>
+      </div>
+    </div>
+    <div class="sns-modules-list" id="snsModulesList"></div>
+  </div>
+</section>
+
+<!-- 右侧抽屉：参数 / 正则 / 多供应商 API -->
+<aside class="retro-frame settings-drawer" id="settingsDrawer">
+  <div class="drawer-header">
+    <strong>🎛️ 参数调音台 & API 供应商</strong>
+    <button class="icon-tiny-btn" onclick="toggleSettingsDrawer()">✕</button>
+  </div>
+  <div class="tuner-tabs">
+    <div class="tuner-tab active" onclick="switchTunerTab('params', this)">模型参数</div>
+    <div class="tuner-tab" onclick="switchTunerTab('regex', this)">🔮 正则规则</div>
+    <div class="tuner-tab" onclick="switchTunerTab('api', this)">🔌 API供应商</div>
+  </div>
+  <div class="tuner-body" id="tuner-params"></div>
+  <div class="tuner-body" id="tuner-regex" style="display:none;"></div>
+  <div class="tuner-body" id="tuner-api" style="display:none;"></div>
+</aside>
+
+<!-- 贴纸盒抽屉 -->
+<aside class="sticker-drawer retro-frame" id="stickerDrawer">
+  <div class="drawer-header-simple">
+    <strong>✦ 手账贴纸盒（点击贴到当前页面）</strong>
+    <button class="icon-tiny-btn" onclick="toggleStickerDrawer()">✕</button>
+  </div>
+  <div class="sticker-grid" id="presetStickerGrid"></div>
+  <div class="sticker-upload-box">
+    <label class="btn btn-orange btn-sm full-btn">
+      📎 上传透明底贴纸（自动白边 + 永久保存）
+      <input type="file" accept="image/png,image/webp,image/gif" hidden onchange="handleCustomStickerUpload(event)">
+    </label>
+  </div>
+</aside>
+
+<!-- 贴纸底部控制器 -->
+<div class="sticker-controls" id="stickerControls">
+  <span>📏</span><input type="range" id="stickerScaleRange" min="36" max="240" value="80" class="mini-slider" oninput="updateSelectedSticker()">
+  <span>🔄</span><input type="range" id="stickerRotateRange" min="-180" max="180" value="0" class="mini-slider" oninput="updateSelectedSticker()">
+  <button class="btn btn-ghost btn-sm" onclick="duplicateSelectedSticker()">📑 复制</button>
+  <button class="btn btn-ghost btn-sm" onclick="flipSelectedSticker()">🪞 镜像</button>
+  <div id="stickerColorPickerWrap" class="color-picker-wrap">
+    <span>🎨</span>
+    <span class="color-dot" style="background:#FBE6DA" onclick="changeStickerColor('#FBE6DA','#E5956C')"></span>
+    <span class="color-dot" style="background:#EAE3F8" onclick="changeStickerColor('#EAE3F8','#8A79B8')"></span>
+    <span class="color-dot" style="background:#FFF3C4" onclick="changeStickerColor('#FFF3C4','#E0A83B')"></span>
+    <span class="color-dot" style="background:#DCF3E6" onclick="changeStickerColor('#DCF3E6','#5EA37B')"></span>
+    <span class="color-dot" style="background:#FFE0E9" onclick="changeStickerColor('#FFE0E9','#D96B8A')"></span>
+  </div>
+  <button class="btn btn-purple btn-sm" id="btnEditBubbleText" style="display:none;" onclick="editBubbleText()">✏️ 改字</button>
+  <button class="btn btn-orange btn-sm" onclick="deleteSelectedSticker()">撕掉</button>
+  <button class="icon-tiny-btn" onclick="deselectSticker()">✓</button>
+</div>
+
+<!-- 可视化框选裁剪图片编辑器弹窗 -->
+<div class="modal-backdrop" id="imageEditorModal">
+  <div class="retro-frame editor-modal">
+    <div class="drawer-header-simple">
+      <strong>📷 拍立得裁剪编辑器（拖动框选区域 / 旋转 / 滤镜）</strong>
+      <button class="icon-tiny-btn" onclick="closeImageEditor()">✕</button>
+    </div>
+    <div class="editor-stage" id="editorStage">
+      <canvas id="editorCanvas"></canvas>
+      <div class="crop-box" id="cropBox"><div class="crop-handle" id="cropHandle"></div></div>
+      <div id="editorEmptyTip" class="editor-empty-tip">点击下方“选择图片”载入照片 ✨</div>
+    </div>
+    <div class="btn-group-wrap">
+      <label class="btn btn-purple btn-sm" style="cursor:pointer;">📂 选择图片<input type="file" accept="image/*" hidden onchange="loadImageToEditor(event)"></label>
+      <button class="btn btn-ghost btn-sm" onclick="setCropRatio(0)">自由裁剪</button>
+      <button class="btn btn-ghost btn-sm" onclick="setCropRatio(1)">1:1 头像</button>
+      <button class="btn btn-ghost btn-sm" onclick="setCropRatio(16/9)">16:9 封面</button>
+      <button class="btn btn-ghost btn-sm" onclick="setCropRatio(3/4)">3:4 立绘</button>
+      <button class="btn btn-ghost btn-sm" onclick="rotateEditorImg()">↻ 旋转</button>
+    </div>
+    <div class="filter-pills">
+      <button class="filter-pill active" onclick="setEditorFilter('none', this)">原图</button>
+      <button class="filter-pill" onclick="setEditorFilter('cel', this)">90s赛璐璐</button>
+      <button class="filter-pill" onclick="setEditorFilter('sunset', this)">黄昏柑橘</button>
+      <button class="filter-pill" onclick="setEditorFilter('violet', this)">千禧蓝紫</button>
+    </div>
+    <div class="modal-footer-btns">
+      <button class="btn btn-ghost btn-sm" onclick="closeImageEditor()">取消</button>
+      <button class="btn btn-orange btn-sm" onclick="saveCroppedImage()">✂️ 裁剪并保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
