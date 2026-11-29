@@ -734,3 +734,16 @@ body,
     left: 10px !important;
   }
 }
+/* ================= 🧲 贴纸防浏览器抢手势结界（粘贴到 style.css 最末尾） ================= */
+.sticker-canvas {
+  z-index: 600 !important; /* 抬高贴纸画布层级，不被聊天框/顶栏阴影遮挡 */
+}
+
+.sticker-item,
+.sticker-item * {
+  touch-action: none !important;
+  -webkit-touch-callout: none !important; /* 禁止 iOS/微信长按弹出保存菜单 */
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-user-drag: none !important;
+}

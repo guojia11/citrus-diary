@@ -1707,4 +1707,51 @@ window.addEventListener('DOMContentLoaded', () => {
     draggingSticker = null;
   }, { passive: false });
 })();
+/* ================= 📱 手机端贴纸触控拖拽增强版（替换掉 app.js 最末尾旧的那段） ================= */
+(function enableMobileStickerTouchV2() {
+  let draggingSticker = null;
+
+  function forwardTouchAsMouse(touchEvent, mouseType) {
+    const touch = touchEvent.changedTouches[0] || touchEvent.touches[0];
+    if (!touch) return;
+    const targetEl = draggingSticker || touch.target;
+    const simulatedEvent = new MouseEvent(mouseType, {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      clientX: touch.clientX,
+      clientY: touch.clientY,
+      screenX: touch.screenX,
+      screenY: touch.screenY,
+      button: 0,
+      buttons: mouseType === 'mouseup' ? 0 : 1
+    });
+    targetEl.dispatchEvent(simulatedEvent);
+  }
+
+  // 1. 手指刚碰到贴纸的一瞬间：立刻掐断浏览器默认长按/模拟鼠标，只听咱们的话！
+  window.addEventListener('touchstart', function (e) {
+    const target = e.target.closest('.sticker-item, #cropBox, #cropHandle');
+    if (!target) return;
+    if (e.cancelable) e.preventDefault(); // 关键！防止浏览器补发假 mousedown 打架
+    draggingSticker = target;
+    forwardTouchAsMouse(e, 'mousedown');
+  }, { passive: false, capture: true });
+
+  // 2. 手指在屏幕任何地方滑动（哪怕滑出贴纸范围）都死死锁住目标！
+  window.addEventListener('touchmove', function (e) {
+    if (!draggingSticker) return;
+    if (e.cancelable) e.preventDefault();
+    forwardTouchAsMouse(e, 'mousemove');
+  }, { passive: false, capture: true });
+
+  // 3. 手指抬起或被打断时干净收尾
+  function endTouch(e) {
+    if (!draggingSticker) return;
+    forwardTouchAsMouse(e, 'mouseup');
+    draggingSticker = null;
+  }
+  window.addEventListener('touchend', endTouch, { passive: false, capture: true });
+  window.addEventListener('touchcancel', endTouch, { passive: false, capture: true });
+})();
 
