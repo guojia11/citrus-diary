@@ -1658,4 +1658,53 @@ window.addEventListener('DOMContentLoaded', () => {
     window.renderProviders();
   }
 })();
+/* ================= 📱 手机端贴纸触控拖拽兼容桥梁（粘贴到 app.js 最末尾） ================= */
+(function enableMobileStickerTouch() {
+  let draggingSticker = null;
+
+  function forwardTouchAsMouse(touchEvent, mouseType) {
+    const touch = touchEvent.changedTouches[0];
+    if (!touch) return;
+    const simulatedEvent = new MouseEvent(mouseType, {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      clientX: touch.clientX,
+      clientY: touch.clientY,
+      screenX: touch.screenX,
+      screenY: touch.screenY,
+      button: 0,
+      buttons: mouseType === 'mouseup' ? 0 : 1
+    });
+    touch.target.dispatchEvent(simulatedEvent);
+  }
+
+  // 1. 手指按住贴纸（或裁剪框）时
+  document.addEventListener('touchstart', function (e) {
+    const target = e.target.closest('.sticker-item, #cropBox, #cropHandle');
+    if (!target) return;
+    draggingSticker = target;
+    forwardTouchAsMouse(e, 'mousedown');
+  }, { passive: false });
+
+  // 2. 手指拖动贴纸时（阻止网页跟着滚动，丝滑跟随手指！）
+  document.addEventListener('touchmove', function (e) {
+    if (!draggingSticker) return;
+    e.preventDefault(); 
+    forwardTouchAsMouse(e, 'mousemove');
+  }, { passive: false });
+
+  // 3. 手指松开时
+  document.addEventListener('touchend', function (e) {
+    if (!draggingSticker) return;
+    forwardTouchAsMouse(e, 'mouseup');
+    draggingSticker = null;
+  }, { passive: false });
+
+  document.addEventListener('touchcancel', function (e) {
+    if (!draggingSticker) return;
+    forwardTouchAsMouse(e, 'mouseup');
+    draggingSticker = null;
+  }, { passive: false });
+})();
 
