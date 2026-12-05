@@ -1,1757 +1,1394 @@
 /* ================= 1. IndexedDB 大容量永久存储引擎 ================= */
-const DB_NAME = 'CitrusBlueberryDB_v4';
-const STORE_NAME = 'appState';
+const DB_NAME = 'CitrusBlueberryDB_v4', STORE_NAME = 'appState';
 let dbInstance = null;
 
 function openDB() {
   return new Promise((resolve, reject) => {
     if (dbInstance) return resolve(dbInstance);
     const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = e => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
-    };
+    req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains(STORE_NAME)) e.target.result.createObjectStore(STORE_NAME); };
     req.onsuccess = e => { dbInstance = e.target.result; resolve(dbInstance); };
     req.onerror = e => reject(e.target.error);
   });
 }
-
 async function idbGet(key) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const req = tx.objectStore(STORE_NAME).get(key);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  return new Promise((res, rej) => { const r = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(key); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 }
-
 async function idbSet(key, val) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const req = tx.objectStore(STORE_NAME).put(val, key);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return new Promise((res, rej) => { const r = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(val, key); r.onsuccess = () => res(); r.onerror = () => rej(r.error); });
 }
 
-/* ================= 2. 精致白边手账贴纸库（小橘子/小蓝莓细节回归） ================= */
+/* ================= 2. 精致白边手账贴纸库 ================= */
+const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
 const PRESET_STICKERS = [
   {
     id: 'orange', name: '小橘子',
-    render: () => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-      <g class="sticker-white-diecut">
-        <path d="M50 24 Q52 12 58 10" stroke="#7A5230" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-        <path d="M52 20 Q68 8 76 18 Q66 28 52 22 Z" fill="#78B865" stroke="#4E823E" stroke-width="2"/>
-        <path d="M54 20 Q64 16 70 18" stroke="#A8DC96" stroke-width="1.5" fill="none"/>
-        <circle cx="50" cy="56" r="32" fill="#F2945B" stroke="#C96A32" stroke-width="2.5"/>
-        <ellipse cx="40" cy="42" rx="12" ry="7" transform="rotate(-25 40 42)" fill="#FFB98A" opacity="0.75"/>
-        <circle cx="34" cy="38" r="2.5" fill="#FFF3E6"/>
-        <circle cx="64" cy="48" r="1.8" fill="#D97236" opacity="0.6"/>
-        <circle cx="68" cy="58" r="1.5" fill="#D97236" opacity="0.6"/>
-        <circle cx="58" cy="68" r="2" fill="#D97236" opacity="0.6"/>
-        <path d="M44 26 Q50 29 56 26" stroke="#C96A32" stroke-width="2" fill="none" stroke-linecap="round"/>
-      </g>
-    </svg>`
+    render: () => {
+      const u = 'g' + Math.random().toString(36).slice(2, 7);
+      return `<svg viewBox="0 0 100 100"><defs>
+        <radialGradient id="${u}o" cx="35%" cy="32%" r="68%"><stop offset="0%" stop-color="#FFD09B"/><stop offset="45%" stop-color="#F79454"/><stop offset="100%" stop-color="#D9682B"/></radialGradient>
+        <linearGradient id="${u}l" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9BE07B"/><stop offset="100%" stop-color="#4D913C"/></linearGradient>
+      </defs><g class="sticker-white-diecut">
+        <path d="M49 26 Q51 14 58 10" stroke="#7A4E2D" stroke-width="4" stroke-linecap="round" fill="none"/>
+        <path d="M51 22 Q70 8 81 18 Q68 30 51 23 Z" fill="url(#${u}l)" stroke="#3E7530" stroke-width="1.8"/>
+        <path d="M54 21 Q66 16 74 18" stroke="#C5F2A7" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <circle cx="50" cy="57" r="31" fill="url(#${u}o)" stroke="#B8531E" stroke-width="2.2"/>
+        <path d="M26 68 A30 30 0 0 0 77 65 A28 24 0 0 1 26 68 Z" fill="#C44E1A" opacity="0.22"/>
+        <ellipse cx="37" cy="42" rx="10" ry="5.5" transform="rotate(-28 37 42)" fill="#FFF2E2" opacity="0.85"/>
+        <circle cx="29" cy="51" r="2.3" fill="#FFF7EE" opacity="0.9"/>
+        <circle cx="43" cy="24" r="6.5" fill="#FFFDF7" stroke="#E5B97E" stroke-width="1.2"/>
+        <circle cx="43" cy="24" r="2.2" fill="#FFB84D"/>
+        <path d="M77 36 L79 41 L84 43 L79 45 L77 50 L75 45 L70 43 L75 41 Z" fill="#FFF6C9" stroke="#E5956C" stroke-width="0.8"/>
+      </g></svg>`;
+    }
+  },
+  {
+    id: 'orange_slice', name: '橘子瓣',
+    render: () => {
+      const u = 'g' + Math.random().toString(36).slice(2, 7);
+      return `<svg viewBox="0 0 100 100"><defs>
+        <linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFBB6E"/><stop offset="100%" stop-color="#F27A35"/></linearGradient>
+      </defs><g class="sticker-white-diecut">
+        <g transform="rotate(-10 50 54)">
+          <path d="M12 42 C16 80,84 80,88 42 Z" fill="#EA7B39" stroke="#B8521E" stroke-width="2.2"/>
+          <path d="M17 43 C21 73,79 73,83 43 Z" fill="#FFF7EB"/>
+          <path d="M22 45 L42 45 L28 60 C24 55,22 50,22 45 Z" fill="url(#${u}s)"/>
+          <path d="M45 45 L49 66 C40 66,34 64,31 61 Z" fill="url(#${u}s)"/>
+          <path d="M51 45 L69 61 C65 64,59 66,51 66 Z" fill="url(#${u}s)"/>
+          <path d="M55 45 L78 45 C78 50,76 55,72 60 Z" fill="url(#${u}s)"/>
+          <ellipse cx="34" cy="52" rx="4" ry="1.8" transform="rotate(-25 34 52)" fill="#FFF4E0" opacity="0.8"/>
+          <ellipse cx="64" cy="53" rx="4.5" ry="1.8" transform="rotate(20 64 53)" fill="#FFF4E0" opacity="0.75"/>
+        </g>
+        <path d="M22 25 L24 29 L28 31 L24 33 L22 37 L20 33 L16 31 L20 29 Z" fill="#FFE6A3" stroke="#E5956C" stroke-width="0.8"/>
+      </g></svg>`;
+    }
   },
   {
     id: 'blueberry', name: '小蓝莓',
-    render: () => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-      <g class="sticker-white-diecut">
-        <circle cx="62" cy="46" r="22" fill="#6E62A8" stroke="#4B4080" stroke-width="2.2"/>
-        <path d="M55 25 L58 20 L62 24 L66 20 L69 25 Z" fill="#4B4080"/>
-        <ellipse cx="56" cy="38" rx="6" ry="3.5" transform="rotate(-20 56 38)" fill="#A599DC" opacity="0.7"/>
-        <circle cx="40" cy="60" r="25" fill="#8476C4" stroke="#53468E" stroke-width="2.5"/>
-        <path d="M31 36 L35 29 L40 34 L45 29 L49 36 Q40 39 31 36 Z" fill="#53468E" stroke="#3D326E" stroke-width="1.2"/>
-        <ellipse cx="31" cy="50" rx="8" ry="4.5" transform="rotate(-28 31 50)" fill="#BEB3F0" opacity="0.8"/>
-        <circle cx="27" cy="47" r="2" fill="#FFFFFF" opacity="0.9"/>
-        <path d="M52 28 Q62 16 72 22 Q64 32 52 28 Z" fill="#78B865" stroke="#4E823E" stroke-width="1.8"/>
-      </g>
-    </svg>`
+    render: () => {
+      const u = 'g' + Math.random().toString(36).slice(2, 7);
+      return `<svg viewBox="0 0 100 100"><defs>
+        <radialGradient id="${u}b1" cx="35%" cy="32%" r="70%"><stop offset="0%" stop-color="#B9AEF2"/><stop offset="50%" stop-color="#7566B8"/><stop offset="100%" stop-color="#45387D"/></radialGradient>
+        <radialGradient id="${u}b2" cx="35%" cy="32%" r="70%"><stop offset="0%" stop-color="#9E90DE"/><stop offset="55%" stop-color="#5F509E"/><stop offset="100%" stop-color="#372B69"/></radialGradient>
+      </defs><g class="sticker-white-diecut">
+        <path d="M54 29 Q66 13 80 20 Q70 33 54 30 Z" fill="#7CC468" stroke="#457D36" stroke-width="1.8"/>
+        <path d="M24 34 Q14 20 28 16 Q36 26 27 36 Z" fill="#90D47C" stroke="#457D36" stroke-width="1.6"/>
+        <circle cx="64" cy="46" r="21" fill="url(#${u}b2)" stroke="#382C6B" stroke-width="2"/>
+        <circle cx="38" cy="60" r="25" fill="url(#${u}b1)" stroke="#3E3273" stroke-width="2.2"/>
+        <circle cx="67" cy="68" r="14" fill="url(#${u}b2)" stroke="#382C6B" stroke-width="1.8"/>
+        <path d="M29 37 L33 30 L38 35 L43 30 L47 37 Z" fill="#46397D" stroke="#2F245C" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M58 26 L62 21 L65 25 L69 21 L72 26 Z" fill="#3B2F6B"/>
+        <ellipse cx="29" cy="50" rx="7.5" ry="4" transform="rotate(-30 29 50)" fill="#E6E0FF" opacity="0.85"/>
+        <circle cx="24" cy="59" r="2" fill="#F2EEFF" opacity="0.9"/>
+        <ellipse cx="62" cy="63" rx="4" ry="2.2" transform="rotate(-25 62 63)" fill="#D8CFF7" opacity="0.75"/>
+      </g></svg>`;
+    }
+  },
+  {
+    id: 'blueberry_jam', name: '蓝莓酱',
+    render: () => {
+      const u = 'g' + Math.random().toString(36).slice(2, 7);
+      return `<svg viewBox="0 0 100 100"><defs>
+        <linearGradient id="${u}j" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8C7AD1"/><stop offset="100%" stop-color="#534294"/></linearGradient>
+      </defs><g class="sticker-white-diecut">
+        <rect x="24" y="33" width="52" height="55" rx="14" fill="#F6F2FC" stroke="#534282" stroke-width="2.3"/>
+        <path d="M27 47 Q50 43 73 47 V74 A11 11 0 0 1 62 85 H38 A11 11 0 0 1 27 74 Z" fill="url(#${u}j)"/>
+        <circle cx="38" cy="76" r="4" fill="#3E2F73" opacity="0.6"/>
+        <circle cx="62" cy="74" r="3.5" fill="#3E2F73" opacity="0.55"/>
+        <rect x="33" y="52" width="34" height="22" rx="4" fill="#FFFDF8" stroke="#9B89CC" stroke-width="1.5"/>
+        <circle cx="50" cy="61" r="5" fill="#6F5DB5"/>
+        <path d="M47 56 L50 53 L53 56" stroke="#4D8C3E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <line x1="40" y1="69" x2="60" y2="69" stroke="#C5B8E8" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M20 22 Q50 15 80 22 L84 35 Q68 40 50 37 Q32 40 16 35 Z" fill="#EADFF8" stroke="#534282" stroke-width="2.2"/>
+        <path d="M25 22 L25 35 M35 20 L35 37 M45 19 L45 37 M55 19 L55 37 M65 20 L65 37 M75 22 L75 35" stroke="#C5B2E8" stroke-width="1.5" opacity="0.7"/>
+        <path d="M22 36 Q50 40 78 36" stroke="#E59165" stroke-width="3" fill="none"/>
+        <path d="M50 37 L42 32 L42 42 Z M50 37 L58 32 L58 42 Z" fill="#F2945B" stroke="#B85C2A" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="50" cy="37" r="2.8" fill="#FBE6DA" stroke="#B85C2A" stroke-width="1.2"/>
+        <line x1="30" y1="45" x2="30" y2="66" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+      </g></svg>`;
+    }
   },
   {
     id: 'bubble', name: '手账气泡', hasColor: true, hasText: true,
-    render: (bg = '#FBE6DA', border = '#E5956C', text = '今日心动✦') => `<svg viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
-      <g class="sticker-white-diecut">
-        <path d="M18 14 H122 A12 12 0 0 1 134 26 V56 A12 12 0 0 1 122 68 H46 L28 82 L32 68 H18 A12 12 0 0 1 6 56 V26 A12 12 0 0 1 18 14 Z" fill="${bg}" stroke="${border}" stroke-width="3"/>
-        <text x="70" y="46" text-anchor="middle" font-size="14" font-weight="bold" fill="#3A3248" font-family="sans-serif">${escapeHtml(text)}</text>
-      </g>
-    </svg>`
+    render: (bg = '#FBE6DA', border = '#E5956C', text = '今日心动✦') => `<svg viewBox="0 0 140 92"><g class="sticker-white-diecut">
+      <path d="M18 14 H122 A12 12 0 0 1 134 26 V56 A12 12 0 0 1 122 68 H46 L28 82 L32 68 H18 A12 12 0 0 1 6 56 V26 A12 12 0 0 1 18 14 Z" fill="${bg}" stroke="${border}" stroke-width="2.8"/>
+      <rect x="11" y="19" width="118" height="44" rx="8" fill="none" stroke="${border}" stroke-width="1.1" stroke-dasharray="3,3" opacity="0.55"/>
+      <path d="M122 10 L124 14 L128 16 L124 18 L122 22 L120 18 L116 16 L120 14 Z" fill="#FFFDF8" stroke="${border}" stroke-width="1"/>
+      <text x="70" y="46" text-anchor="middle" font-size="13.5" font-weight="800" fill="#3A3248">${escapeHtml(text)}</text>
+    </g></svg>`
   },
   {
     id: 'tape', name: '和纸胶带', hasColor: true,
-    render: (bg = '#EAE3F8', border = '#8A79B8') => `<svg viewBox="0 0 140 50" xmlns="http://www.w3.org/2000/svg">
-      <g class="sticker-white-diecut">
-        <polygon points="8,10 132,10 126,25 134,40 6,40 12,25" fill="${bg}" stroke="${border}" stroke-width="2" opacity="0.92"/>
-        <line x1="20" y1="18" x2="120" y2="18" stroke="${border}" stroke-width="1.5" stroke-dasharray="5,5" opacity="0.6"/>
-        <line x1="20" y1="32" x2="120" y2="32" stroke="${border}" stroke-width="1.5" stroke-dasharray="5,5" opacity="0.6"/>
-      </g>
-    </svg>`
+    render: (bg = '#EAE3F8', border = '#8A79B8') => `<svg viewBox="0 0 140 54"><g class="sticker-white-diecut">
+      <polygon points="8,11 132,11 127,21 134,31 128,43 6,43 12,31 5,21" fill="${bg}" stroke="${border}" stroke-width="2" opacity="0.94"/>
+      <line x1="16" y1="16" x2="124" y2="16" stroke="#FFFFFF" stroke-width="1.5" opacity="0.6"/>
+      <line x1="18" y1="27" x2="122" y2="27" stroke="${border}" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.65"/>
+      <circle cx="28" cy="21" r="2" fill="${border}" opacity="0.45"/><circle cx="54" cy="34" r="2" fill="${border}" opacity="0.45"/>
+      <circle cx="84" cy="21" r="2" fill="${border}" opacity="0.45"/><circle cx="110" cy="34" r="2" fill="${border}" opacity="0.45"/>
+    </g></svg>`
   },
   {
     id: 'star', name: '复古星芒', hasColor: true,
-    render: (bg = '#FFF3C4', border = '#E0A83B') => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-      <g class="sticker-white-diecut">
-        <path d="M50 8 L60 38 L92 50 L60 62 L50 92 L40 62 L8 50 L40 38 Z" fill="${bg}" stroke="${border}" stroke-width="3" stroke-linejoin="round"/>
-        <circle cx="50" cy="50" r="6" fill="${border}" opacity="0.5"/>
-      </g>
-    </svg>`
+    render: (bg = '#EAE3F8', border = '#8A79B8') => `<svg viewBox="0 0 100 100"><g class="sticker-white-diecut">
+      <path d="M46 10 L55 39 L84 48 L55 57 L46 86 L37 57 L8 48 L37 39 Z" fill="${bg}" stroke="${border}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M46 18 L51 41 L74 48 L51 55 L46 78 L41 55 L18 48 L41 41 Z" fill="#FFFFFF" opacity="0.38"/>
+      <path d="M78 16 L81 24 L89 27 L81 30 L78 38 L75 30 L67 27 L75 24 Z" fill="${bg}" stroke="${border}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="22" cy="76" r="4" fill="${bg}" stroke="${border}" stroke-width="1.6"/>
+      <circle cx="76" cy="72" r="2.6" fill="#FFFFFF" stroke="${border}" stroke-width="1.3"/>
+    </g></svg>`
   },
   {
-    id: 'heart', name: '像素爱心', hasColor: true,
-    render: (bg = '#FFE0E9', border = '#D96B8A') => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-      <g class="sticker-white-diecut">
-        <path d="M50 82 C20 62 12 42 18 28 C24 16 40 16 50 28 C60 16 76 16 82 28 C88 42 80 62 50 82 Z" fill="${bg}" stroke="${border}" stroke-width="3"/>
-        <path d="M28 30 Q32 24 38 26" stroke="#FFF" stroke-width="3" stroke-linecap="round" fill="none"/>
-      </g>
-    </svg>`
+    id: 'ribbon', name: '甜心蝴蝶结', hasColor: true,
+    render: (bg = '#FBE6DA', border = '#E5956C') => `<svg viewBox="0 0 100 90"><g class="sticker-white-diecut">
+      <path d="M45 44 L22 76 L35 72 L47 52 Z" fill="${bg}" stroke="${border}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M55 44 L78 76 L65 72 L53 52 Z" fill="${bg}" stroke="${border}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M47 42 C24 14,8 26,12 46 C15 62,34 54,47 45 Z" fill="${bg}" stroke="${border}" stroke-width="2.4"/>
+      <path d="M53 42 C76 14,92 26,88 46 C85 62,66 54,53 45 Z" fill="${bg}" stroke="${border}" stroke-width="2.4"/>
+      <path d="M22 36 Q32 32 40 40" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <path d="M78 36 Q68 32 60 40" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <rect x="43" y="34" width="14" height="16" rx="6" fill="${bg}" stroke="${border}" stroke-width="2.3"/>
+      <circle cx="50" cy="42" r="3" fill="#FFFFFF" opacity="0.8"/>
+    </g></svg>`
+  },
+  {
+    id: 'stamp', name: '复古邮票', hasColor: true,
+    render: (bg = '#EAE3F8', border = '#8A79B8') => `<svg viewBox="0 0 100 110"><g class="sticker-white-diecut">
+      <path d="M16 12 Q20 17 25 12 Q30 17 35 12 Q40 17 45 12 Q50 17 55 12 Q60 17 65 12 Q70 17 75 12 Q80 17 84 12 L84 96 Q80 91 75 96 Q70 91 65 96 Q60 91 55 96 Q50 91 45 96 Q40 91 35 96 Q30 91 25 96 Q20 91 16 96 Z" fill="#FFFDF8" stroke="${border}" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="23" y="21" width="54" height="66" rx="4" fill="${bg}" stroke="${border}" stroke-width="1.6"/>
+      <path d="M50 66 C34 54,32 39,41 35 C46 33,50 38,50 40 C50 38,54 33,59 35 C68 39,66 54,50 66 Z" fill="#FFFDF8" stroke="${border}" stroke-width="1.8"/>
+      <text x="50" y="81" text-anchor="middle" font-size="8.5" font-weight="800" fill="${border}">LOVE LETTER</text>
+    </g></svg>`
   }
 ];
 
-/* ================= 3. 默认状态与持久化 ================= */
+const BUBBLE_PRESETS = [
+  { name: '🍊 柑橘初恋', meBg: '#FBE6DA', meText: '#3A3248', otherBg: '#FFF4EC', otherText: '#3A3248' },
+  { name: '🫐 蓝莓夜曲', meBg: '#EAE3F8', meText: '#3A3248', otherBg: '#2F2846', otherText: '#F3EEFA' },
+  { name: '🍓 草莓牛奶', meBg: '#FFE3EC', meText: '#4A2B36', otherBg: '#FFF5F8', otherText: '#4A2B36' },
+  { name: '🍵 抹茶手账', meBg: '#E3F1DF', meText: '#2D3D2B', otherBg: '#F4F8F0', otherText: '#2D3D2B' },
+  { name: '🌙 暮色星空', meBg: '#3D315B', meText: '#F5EEFF', otherBg: '#241E36', otherText: '#E2D6F9' }
+];
+
+/* ================= 3. 默认全局状态 ================= */
 const DEFAULT_STATE = {
   theme: 'light',
+  accentMode: 'purple',
   sidebarOpen: true,
   currentCharId: 'char_orange',
-  viewingCharId: 'char_orange',
+  editingCharId: 'char_orange',
   currentSessionId: 'sess_1',
+  userProfile: { name: '小手账er', avatar: '', persona: '' },
+  globalLorebook: [
+    { id: 'glb_1', title: '手账宇宙基调', keys: '', alwaysActive: true, enabled: true, content: '整体对话保持90年代复古日系乙女漫画的温柔浪漫质感，注重细节描写与情绪拉扯。' }
+  ],
   chars: [
     {
-      id: 'char_orange', name: '橘子汽水', handle: '@citrus_soda_99', accent: 'orange',
-      emoji: '🍊', tag: '元气柑橘系 · 放学后的天台',
-      portrait: '', avatar: '', banner: '', album: ['', '', ''],
-      bio: '喜欢在黄昏的天台喝冰镇橘子汽水，口袋里永远装着两颗水果糖。',
-      systemPrompt: '你是橘子汽水，性格元气温柔、带点90年代日漫少年/少女的清爽感，喜欢用*动作描写*和细腻的日常对话。',
-      bond: { relation: '青梅竹马', mood: '微甜冒泡中', place: '旧校舍天台', item: '玻璃弹珠' }
+      id: 'char_orange', name: '橘子汽水', handle: '@citrus_soda_98', tag: '元气夏末 · 柑橘系幼驯染', accent: 'orange',
+      avatar: '', portrait: '', banner: '',
+      persona: '你是温柔开朗又带点小傲娇的青梅竹马“橘子汽水”，喜欢在黄昏的天台分享一罐冰镇橘子汽水，说话带着90年代日乙的复古浪漫感。',
+      greeting: '“呐，今天的晚霞和橘子汽水一样甜哦？*把冰镇易拉罐轻轻贴在你脸颊上* 怎么还在发呆呀，笨蛋。”',
+      bonds: ['好感度：Lv.4 心动冒泡', '纪念日：08/19 天台夏夜', '专属暗号：半糖去冰'],
+      lorebook: [{ id: 'lb_1', title: '天台秘密基地', keys: '天台, 汽水', alwaysActive: false, enabled: true, content: '天台是你们高二夏天的秘密基地，栏杆上刻着两个人的缩写。' }],
+      album: ['', '', '']
     },
     {
-      id: 'char_blueberry', name: '蓝莓夜曲', handle: '@blueberry_nocturne', accent: 'purple',
-      emoji: '🫐', tag: '神秘蓝紫系 · 深夜唱片店',
-      portrait: '', avatar: '', banner: '', album: ['', '', ''],
-      bio: '在街角经营着一家只放黑胶唱片的旧书店，总在雨夜泡一壶蓝莓红茶。',
-      systemPrompt: '你是蓝莓夜曲，性格沉静优雅、略带神秘感，说话温柔克制，喜欢用*动作描写*营造复古浪漫氛围。',
-      bond: { relation: '深夜常客', mood: '微醺静谧', place: '街角唱片店', item: '黑胶唱片' }
+      id: 'char_blueberry', name: '蓝莓夜曲', handle: '@blueberry_nocturne', tag: '清冷宿命 · 蓝莓系学长', accent: 'purple',
+      avatar: '', portrait: '', banner: '',
+      persona: '你是优雅神秘、略带慵懒疏离感的音乐社学长“蓝莓夜曲”，喜欢在雨夜弹奏肖邦，只对你展露温柔。',
+      greeting: '“雨声太大了……*合上琴盖，抬头看向站在门廊下的你* 不过如果是你的话，随时都可以进来躲雨。”',
+      bonds: ['好感度：Lv.5 秘密共犯', '纪念日：11/03 琴房初雪', '专属暗号：降B小调'],
+      lorebook: [{ id: 'lb_2', title: '旧琴房约定', keys: '琴房, 肖邦', alwaysActive: false, enabled: true, content: '旧音乐教室的钢琴有一个琴键略微走音，却只为你弹奏。' }],
+      album: ['', '', '']
     }
   ],
   sessions: [
-    {
-      id: 'sess_1', charId: 'char_orange', title: '天台的橘子汽水',
-      messages: [
-        { role: 'assistant', content: '<think>黄昏的风吹过天台，把刚买来的橘子汽水递给对方吧。</think>*拧开瓶盖，气泡发出清脆的“嘶——”声，夕阳把玻璃瓶染成暖橙色。*\n\n“呐，刚从自动贩卖机抢到的最后一瓶！今天也辛苦啦，制作人大人~”' }
-      ]
-    }
+    { id: 'sess_1', charId: 'char_orange', title: '夕阳下的天台约定', messages: [{ role: 'assistant', content: '“呐，今天的晚霞和橘子汽水一样甜哦？*把冰镇易拉罐轻轻贴在你脸颊上* 怎么还在发呆呀，笨蛋。”' }] }
   ],
-  params: { temp: 0.85, topP: 0.95, freq: 0.2, pres: 0.2, maxTokens: 2048, ctx: 20 },
-  regexRules: [
-    { id: 'r1', name: '动作斜体高亮', pattern: '\\*([^*]+)\\*', replace: '<span class="rp-action">*$1*</span>', enabled: true }
-  ],
-  providers: [
-    { id: 'p_demo', name: '本地演示模式（无需Key）', url: '', key: '', model: 'demo-mode' },
-    { id: 'p_openai', name: 'OpenAI / 兼容中转站', url: 'https://api.openai.com/v1/chat/completions', key: '', model: 'gpt-4o-mini' }
-  ],
-  activeProviderId: 'p_demo',
-  stickers: { chat: [], hall: [], sns: [] }
+  params: { temperature: 0.85, top_p: 0.9, max_tokens: 1024, contextLimit: 20, stream: true, systemPrefix: '' },
+  regexRules: [{ id: 'rx_1', name: '动作斜体高亮', pattern: '\\*([^*]+)\\*', replacement: '<span class="rp-action">*$1*</span>', enabled: true }],
+  providers: [{ id: 'pv_1', name: 'OpenAI 兼容节点', baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini', modelsCache: [] }],
+  activeProviderId: 'pv_1',
+  stickers: { chat: [], hall: [], sns: [], worldbook: [] },
+  customStickers: [],
+  backgrounds: {
+    outer: { url: '', opacity: 0.4 },
+    chat: { url: '', opacity: 0.35 },
+    snsOuter: { url: '', opacity: 0.35 },
+    snsInner: { url: '', opacity: 0.35 }
+  },
+  bubbleStyle: { meBg: '', meText: '', otherBg: '', otherText: '' }
 };
 
 let state = structuredClone(DEFAULT_STATE);
-let saveTimer = null;
-let selectedSticker = null; // { page, id }
-let editorTarget = null;    // { type, charId, slotIdx }
+let saveTimer = null, selectedStickerId = null;
+let pendingImages = [];
+let activeAbortController = null;
+let editingMsgIndex = -1;
+let wbScope = 'global';
+let wbCharId = 'char_orange';
 
-function escapeHtml(str = '') {
-  return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-}
-
-function showSaveToast(msg = '✓ 已永久保存') {
-  const el = document.getElementById('saveToast');
-  if (!el) return;
-  el.textContent = msg;
-  el.style.opacity = '1';
-  clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = '0'; }, 1600);
-}
-
-function saveState() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      await idbSet('mainState', state);
-      showSaveToast('✓ 已永久保存');
-    } catch (err) {
-      console.error('保存失败:', err);
-      showSaveToast('⚠ 保存异常');
-    }
-  }, 180);
+function ensureBgLayersAndStyles() {
+  if (!document.getElementById('autoBgPresetStyles')) {
+    const st = document.createElement('style');
+    st.id = 'autoBgPresetStyles';
+    st.textContent = `
+      #global-outer-bg-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: var(--global-bg-opacity, 0.4); transition: opacity 0.2s ease; }
+      #chat-stage-bg-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 16px; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: var(--chat-bg-opacity, 0.35); transition: opacity 0.2s ease; }
+      #sns-inner-bg-layer { position: absolute; inset: -10px; z-index: 0; pointer-events: none; border-radius: 20px; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: var(--sns-inner-bg-opacity, 0.35); transition: opacity 0.2s ease; }
+      .sns-container > *:not(#sns-inner-bg-layer):not(.sticker-canvas) { position: relative; z-index: 2; }
+      .bubble-preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+      .bubble-preset-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--bg-card-solid); color: var(--text-main); font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+      .bubble-preset-btn:hover { border-color: var(--theme-accent); transform: translateY(-1px); }
+      .bubble-preset-dots { display: inline-flex; gap: 2px; }
+      .bubble-preset-dots i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,0.15); }
+      .bg-setting-item { padding-top: 6px; border-top: 1px dashed var(--border-subtle); display: flex; flex-direction: column; gap: 5px; }
+    `;
+    document.head.appendChild(st);
+  }
+  if (!document.getElementById('global-outer-bg-layer')) { const d = document.createElement('div'); d.id = 'global-outer-bg-layer'; document.body.prepend(d); }
+  const stage = document.querySelector('.chat-stage');
+  if (stage && !document.getElementById('chat-stage-bg-layer')) { const d = document.createElement('div'); d.id = 'chat-stage-bg-layer'; stage.prepend(d); }
+  const snsBox = document.querySelector('.sns-container');
+  if (snsBox && !document.getElementById('sns-inner-bg-layer')) { const d = document.createElement('div'); d.id = 'sns-inner-bg-layer'; snsBox.prepend(d); }
 }
 
 async function initApp() {
+  ensureBgLayersAndStyles();
   try {
-    const saved = await idbGet('mainState');
+    const saved = await idbGet('state_v4');
     if (saved) {
-      state = { ...structuredClone(DEFAULT_STATE), ...saved };
-      if (!state.stickers) state.stickers = { chat: [], hall: [], sns: [] };
+      state = {
+        ...structuredClone(DEFAULT_STATE), ...saved,
+        userProfile: { ...DEFAULT_STATE.userProfile, ...(saved.userProfile || {}) },
+        globalLorebook: Array.isArray(saved.globalLorebook) ? saved.globalLorebook : structuredClone(DEFAULT_STATE.globalLorebook),
+        params: { ...DEFAULT_STATE.params, ...(saved.params || {}) },
+        stickers: { chat: [], hall: [], sns: [], worldbook: [], ...(saved.stickers || {}) },
+        backgrounds: {
+          outer: { url: '', opacity: 0.4, ...(saved.backgrounds?.outer || {}) },
+          chat: { url: '', opacity: 0.35, ...(saved.backgrounds?.chat || {}) },
+          snsOuter: { url: saved.snsBg?.url || '', opacity: saved.snsBg?.opacity ?? 0.35, ...(saved.backgrounds?.snsOuter || {}) },
+          snsInner: { url: '', opacity: 0.35, ...(saved.backgrounds?.snsInner || {}) }
+        },
+        bubbleStyle: { ...DEFAULT_STATE.bubbleStyle, ...(saved.bubbleStyle || {}) }
+      };
     }
-  } catch (e) { console.warn('读取存档失败，使用默认配置', e); }
-
-  applyTheme(state.theme);
-  if (!state.sidebarOpen) document.getElementById('chatSidebar').classList.add('collapsed');
-  renderAll();
-}
-
-function renderAll() {
-  renderSessionList();
+  } catch (e) { console.warn('IDB init fallback:', e); }
+  wbCharId = state.currentCharId || state.chars[0]?.id;
+  applyThemeAndAccent();
+  applyBubbleColors();
+  applyAllBackgrounds();
+  if (!state.sidebarOpen) document.getElementById('chatSidebar')?.classList.add('collapsed');
+  renderSessions();
   renderChatHeader();
   renderMessages();
-  renderHall();
-  renderTunerParams();
-  renderRegexRules();
-  renderProviders();
-  renderPresetStickerGrid();
-  renderAllStickers();
+  renderStickerDrawer();
+  ['chat', 'hall', 'sns', 'worldbook'].forEach(renderStickersFor);
+  initStickerGlobalEvents();
+  initCropperEvents();
 }
 
-/* ================= 4. 主题、侧栏与浮层导航 ================= */
-function applyTheme(theme) {
-  state.theme = theme;
-  document.documentElement.setAttribute('data-theme', theme);
-  document.getElementById('btnThemeToggle').textContent = theme === 'dark' ? '☀️ 晨光模式' : '🌙 暮色模式';
+function saveState(immediate = false) {
+  const run = async () => {
+    try {
+      await idbSet('state_v4', state);
+      const t = document.getElementById('saveToast');
+      if (t) { t.style.opacity = '1'; clearTimeout(t._hid); t._hid = setTimeout(() => t.style.opacity = '0', 1400); }
+    } catch (e) { console.error(e); }
+  };
+  if (immediate) return run();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(run, 300);
 }
-function toggleTheme() { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); saveState(); }
-function toggleSidebar() {
-  state.sidebarOpen = !state.sidebarOpen;
-  document.getElementById('chatSidebar').classList.toggle('collapsed', !state.sidebarOpen);
-  saveState();
+
+/* ================= 4. 主题、配色、4层背景与气泡 ================= */
+function applyThemeAndAccent() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.setAttribute('data-accent-mode', state.accentMode);
+  const tBtn = document.getElementById('btnThemeToggle');
+  if (tBtn) tBtn.textContent = state.theme === 'dark' ? '☀️ 晨光模式' : '🌙 暮色模式';
+  const aBtn = document.getElementById('btnAccentToggle');
+  if (aBtn) aBtn.textContent = state.accentMode === 'orange' ? '🍊 柑橘橙' : '🫐 蓝莓紫';
 }
-function toggleOverlayPage(page) {
-  closeAllOverlays();
-  deselectSticker();
-  if (page === 'hall') { renderHall(); document.getElementById('overlay-hall').classList.add('open'); }
-  if (page === 'sns') { renderSNS(); document.getElementById('overlay-sns').classList.add('open'); }
+function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyThemeAndAccent(); saveState(); }
+function toggleGlobalAccent() { state.accentMode = state.accentMode === 'orange' ? 'purple' : 'orange'; applyThemeAndAccent(); saveState(); }
+function toggleSidebar() { state.sidebarOpen = !state.sidebarOpen; document.getElementById('chatSidebar')?.classList.toggle('collapsed', !state.sidebarOpen); saveState(); }
+
+function applyBubbleColors() {
+  const r = document.documentElement.style, b = state.bubbleStyle || {};
+  b.meBg ? r.setProperty('--bubble-me-bg', b.meBg) : r.removeProperty('--bubble-me-bg');
+  b.meText ? r.setProperty('--bubble-me-text', b.meText) : r.removeProperty('--bubble-me-text');
+  b.otherBg ? r.setProperty('--bubble-other-bg', b.otherBg) : r.removeProperty('--bubble-other-bg');
+  b.otherText ? r.setProperty('--bubble-other-text', b.otherText) : r.removeProperty('--bubble-other-text');
 }
-function closeAllOverlays() {
-  document.getElementById('overlay-hall').classList.remove('open');
-  document.getElementById('overlay-sns').classList.remove('open');
-  deselectSticker();
+function applyBubblePreset(idx) {
+  const p = BUBBLE_PRESETS[idx]; if (!p) return;
+  state.bubbleStyle = { meBg: p.meBg, meText: p.meText, otherBg: p.otherBg, otherText: p.otherText };
+  applyBubbleColors(); saveState(); renderSettingsTabs();
 }
-function toggleSettingsDrawer() {
-  document.getElementById('stickerDrawer').classList.remove('open');
-  document.getElementById('settingsDrawer').classList.toggle('open');
-}
-function toggleStickerDrawer() {
-  document.getElementById('settingsDrawer').classList.remove('open');
-  document.getElementById('stickerDrawer').classList.toggle('open');
-}
-function switchTunerTab(tab, el) {
-  document.querySelectorAll('.tuner-tab').forEach(t => t.classList.remove('active'));
-  el.classList.add('active');
-  ['params', 'regex', 'api'].forEach(k => {
-    document.getElementById('tuner-' + k).style.display = k === tab ? 'flex' : 'none';
+function applyAllBackgrounds() {
+  const bgs = state.backgrounds || DEFAULT_STATE.backgrounds;
+  [['global-outer-bg-layer', bgs.outer, '--global-bg-opacity'],
+   ['chat-stage-bg-layer', bgs.chat, '--chat-bg-opacity'],
+   ['cyber-sns-custom-bg-layer', bgs.snsOuter, '--sns-custom-bg-opacity'],
+   ['sns-inner-bg-layer', bgs.snsInner, '--sns-inner-bg-opacity']].forEach(([id, cfg, varName]) => {
+    const el = document.getElementById(id);
+    if (!el || !cfg) return;
+    el.style.backgroundImage = cfg.url ? `url("${cfg.url}")` : 'none';
+    el.style.setProperty(varName, cfg.opacity ?? 0.35);
   });
 }
+function uploadBgImage(key, e) {
+  const file = e.target?.files?.[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { state.backgrounds[key].url = ev.target.result; applyAllBackgrounds(); saveState(); renderSettingsTabs(); if (key.startsWith('sns')) renderSns(); };
+  reader.readAsDataURL(file);
+}
+function clearBgImage(key) { state.backgrounds[key].url = ''; applyAllBackgrounds(); saveState(); renderSettingsTabs(); if (key.startsWith('sns')) renderSns(); }
+function updateBgOpacity(key, val) { state.backgrounds[key].opacity = Number(val); applyAllBackgrounds(); saveState(); }
 
-/* ================= 5. 选人大厅 & SNS 主页 ================= */
-function getChar(id) { return state.chars.find(c => c.id === id) || state.chars[0]; }
+/* ================= 5. 聊天记录、Vision、Swipe 与流式渲染 ================= */
+const getChar = id => state.chars.find(c => c.id === id) || state.chars[0];
+const getSession = () => state.sessions.find(s => s.id === state.currentSessionId) || state.sessions[0];
+
+function renderSessions() {
+  const list = document.getElementById('sessionList');
+  if (!list) return;
+  list.innerHTML = state.sessions.map(s => {
+    const ch = getChar(s.charId);
+    return `<div class="session-item ${s.id === state.currentSessionId ? 'active' : ''}" onclick="switchSession('${s.id}')">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ch.accent === 'orange' ? '🍊' : '🫐'} ${escapeHtml(s.title)}</span>
+      <button class="icon-tiny-btn" onclick="deleteSession('${s.id}', event)" title="删除">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function createNewSession() {
+  const ch = getChar(state.currentCharId), id = 'sess_' + Date.now();
+  state.sessions.unshift({ id, charId: ch.id, title: `${ch.name}的新手账`, messages: [{ role: 'assistant', content: ch.greeting || '你好呀，今天想聊什么？' }] });
+  state.currentSessionId = id; editingMsgIndex = -1;
+  saveState(); renderSessions(); renderChatHeader(); renderMessages();
+}
+function switchSession(id) {
+  state.currentSessionId = id; editingMsgIndex = -1;
+  const s = getSession(); if (s) state.currentCharId = s.charId;
+  saveState(); renderSessions(); renderChatHeader(); renderMessages();
+  if (window.innerWidth <= 768) { state.sidebarOpen = false; document.getElementById('chatSidebar')?.classList.add('collapsed'); }
+}
+function deleteSession(id, e) {
+  e.stopPropagation();
+  if (state.sessions.length <= 1) return alert('至少保留一条手账记录哦~');
+  state.sessions = state.sessions.filter(s => s.id !== id);
+  if (state.currentSessionId === id) state.currentSessionId = state.sessions[0].id;
+  saveState(); renderSessions(); renderChatHeader(); renderMessages();
+}
+function renderChatHeader() {
+  const ch = getChar(state.currentCharId);
+  document.getElementById('chatHeaderName').textContent = ch.name;
+  document.getElementById('chatHeaderSub').textContent = ch.tag || '点击头像查看 SNS 主页 ✦';
+  document.getElementById('chatHeaderAvatar').innerHTML = ch.avatar ? `<img src="${ch.avatar}">` : (ch.accent === 'orange' ? '🍊' : '🫐');
+  const pv = state.providers.find(p => p.id === state.activeProviderId);
+  document.getElementById('chatModeBadge').textContent = pv && pv.apiKey ? `⚡ ${pv.model}` : '✨ 演示模式';
+}
+
+function formatMessageHtml(raw) {
+  let text = String(raw || '');
+  const htmlBlocks = [];
+  text = text.replace(/```html\s*([\s\S]*?)```/gi, (_, code) => { const idx = htmlBlocks.length; htmlBlocks.push(code.trim()); return `@@HTML_CARD_${idx}@@`; });
+  let thinkHtml = '';
+  text = text.replace(/<think>([\s\S]*?)<\/think>/gi, (_, inner) => {
+    thinkHtml += `<details class="think-capsule"><summary>💭 思绪胶囊（点击展开）</summary><div class="think-content">${escapeHtml(inner.trim())}</div></details>`;
+    return '';
+  });
+  let html = escapeHtml(text.trim());
+  for (const r of state.regexRules) {
+    if (!r.enabled || !r.pattern) continue;
+    try { html = html.replace(new RegExp(r.pattern, 'g'), r.replacement); } catch {}
+  }
+  html = html.replace(/\n/g, '<br>');
+  html = html.replace(/@@HTML_CARD_(\d+)@@/g, (_, idx) => {
+    const code = htmlBlocks[Number(idx)] || '';
+    return `<div class="html-preview-card">
+      <div class="html-preview-bar"><span>🎀 HTML 小剧场卡片</span><button class="icon-tiny-btn" onclick="toggleHtmlRaw(this)" style="width:auto;padding:0 8px;">源码</button></div>
+      <iframe class="html-preview-iframe" sandbox="allow-scripts" srcdoc="${escapeHtml(code)}"></iframe>
+      <pre class="html-raw-code">${escapeHtml(code)}</pre>
+    </div>`;
+  });
+  return thinkHtml + html;
+}
+function toggleHtmlRaw(btn) {
+  const card = btn.closest('.html-preview-card'), iframe = card.querySelector('.html-preview-iframe'), pre = card.querySelector('.html-raw-code');
+  const showRaw = pre.style.display !== 'block';
+  pre.style.display = showRaw ? 'block' : 'none'; iframe.style.display = showRaw ? 'none' : 'block'; btn.textContent = showRaw ? '预览' : '源码';
+}
+
+function renderMessages(forceScroll = true) {
+  const box = document.getElementById('chatMessages'), s = getSession(), ch = getChar(state.currentCharId);
+  if (!box || !s) return;
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 110;
+  const uProf = state.userProfile || DEFAULT_STATE.userProfile;
+  box.innerHTML = s.messages.map((m, idx) => {
+    const isUser = m.role === 'user';
+    const av = isUser ? (uProf.avatar ? `<img src="${uProf.avatar}">` : '🌸') : (ch.avatar ? `<img src="${ch.avatar}">` : (ch.accent === 'orange' ? '🍊' : '🫐'));
+    const senderName = isUser ? (uProf.name || '我') : ch.name;
+    const imgsHtml = (m.images && m.images.length) ? `<div class="msg-images-grid">${m.images.map(src => `<img src="${src}">`).join('')}</div>` : '';
+    const isEditing = editingMsgIndex === idx;
+    const bodyHtml = isEditing
+      ? `<textarea class="msg-edit-textarea" id="msgEditArea_${idx}">${escapeHtml(m.content)}</textarea>
+         <div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end;">
+           <button class="btn btn-ghost btn-sm" onclick="cancelEditMsg()">取消</button>
+           <button class="btn btn-orange btn-sm" onclick="saveEditMsg(${idx})">保存</button>
+         </div>`
+      : `${imgsHtml}${formatMessageHtml(m.content)}`;
+
+    const swipeHtml = (!isUser && m.swipes && m.swipes.length > 1)
+      ? `<span class="swipe-nav"><button onclick="switchSwipe(${idx}, -1)">◀</button>${(m.swipeIdx || 0) + 1}/${m.swipes.length}<button onclick="switchSwipe(${idx}, 1)">▶</button></span>`
+      : '';
+
+    return `<div class="msg-row ${isUser ? 'user' : 'assistant'}" data-msg-idx="${idx}">
+      <div class="msg-avatar" onclick="${isUser ? 'openPersonaTab()' : 'openCurrentCharSNS()'}">${av}</div>
+      <div class="msg-bubble-wrap">
+        <div class="msg-sender-tag">${escapeHtml(senderName)}</div>
+        <div class="msg-bubble" id="msgBubble_${idx}">${bodyHtml}</div>
+        <div class="msg-actions">
+          ${swipeHtml}
+          <button class="msg-act-btn" onclick="copyMsg(${idx})">📋 复制</button>
+          <button class="msg-act-btn" onclick="startEditMsg(${idx})">✏️ 编辑</button>
+          <button class="msg-act-btn" onclick="deleteMsg(${idx})">🗑️ 删除</button>
+          ${!isUser && idx === s.messages.length - 1 ? `<button class="msg-act-btn" onclick="rerollLastMessage()">🎲 重生成</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  if (forceScroll || nearBottom) box.scrollTop = box.scrollHeight;
+}
+
+function handleChatKeydown(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendOrStop(); } }
+function copyMsg(idx) { const s = getSession(); if (s?.messages[idx]) navigator.clipboard?.writeText(s.messages[idx].content); }
+function deleteMsg(idx) { const s = getSession(); if (!s) return; editingMsgIndex = -1; s.messages.splice(idx, 1); saveState(); renderMessages(false); }
+function startEditMsg(idx) { editingMsgIndex = idx; renderMessages(false); }
+function cancelEditMsg() { editingMsgIndex = -1; renderMessages(false); }
+function saveEditMsg(idx) {
+  const s = getSession(), area = document.getElementById(`msgEditArea_${idx}`);
+  if (!s || !area) return;
+  const val = area.value;
+  s.messages[idx].content = val;
+  if (s.messages[idx].swipes) s.messages[idx].swipes[s.messages[idx].swipeIdx || 0] = val;
+  editingMsgIndex = -1; saveState(); renderMessages(false);
+}
+function switchSwipe(idx, dir) {
+  const s = getSession(), m = s?.messages[idx];
+  if (!m || !m.swipes || m.swipes.length < 2) return;
+  m.swipeIdx = ((m.swipeIdx || 0) + dir + m.swipes.length) % m.swipes.length;
+  m.content = m.swipes[m.swipeIdx];
+  saveState(); renderMessages(false);
+}
+
+function handleChatImageUpload(e) {
+  const files = Array.from(e.target?.files || []);
+  files.forEach(file => {
+    const r = new FileReader();
+    r.onload = ev => { pendingImages.push(ev.target.result); renderPendingImages(); };
+    r.readAsDataURL(file);
+  });
+  e.target.value = '';
+}
+function renderPendingImages() {
+  const bar = document.getElementById('pendingImagesBar'); if (!bar) return;
+  bar.innerHTML = pendingImages.map((src, i) => `<div class="pending-img-chip"><img src="${src}"><button onclick="pendingImages.splice(${i},1);renderPendingImages();">✕</button></div>`).join('');
+}
+
+function setGeneratingState(isGen) {
+  const btn = document.getElementById('btnSendOrStop');
+  if (!btn) return;
+  btn.textContent = isGen ? '⏹️ 停笔' : '发送 ✦';
+  btn.classList.toggle('btn-purple', isGen);
+  btn.classList.toggle('btn-orange', !isGen);
+}
+function handleSendOrStop() {
+  if (activeAbortController) { activeAbortController.abort(); activeAbortController = null; setGeneratingState(false); return; }
+  sendMessage();
+}
+function sendQuickPrompt(text) {
+  if (activeAbortController) return;
+  const input = document.getElementById('chatInput');
+  if (input) { input.value = input.value ? (input.value + '\n' + text) : text; }
+  sendMessage();
+}
+
+function rerollLastMessage() {
+  if (activeAbortController) return;
+  const s = getSession();
+  if (!s || !s.messages.length) return;
+  const last = s.messages[s.messages.length - 1];
+  if (last.role === 'assistant') {
+    if (!last.swipes) last.swipes = [last.content];
+    triggerAiReply(last);
+  } else {
+    triggerAiReply(null);
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input?.value.trim() || '';
+  if (!text && !pendingImages.length) return;
+  const s = getSession();
+  const userMsg = { role: 'user', content: text || '（分享了一张图片）' };
+  if (pendingImages.length) userMsg.images = [...pendingImages];
+  s.messages.push(userMsg);
+  if (s.messages.length <= 2 && s.title.includes('新手账')) s.title = (text || '图片手账').slice(0, 14);
+  if (input) input.value = '';
+  pendingImages = []; renderPendingImages();
+  saveState(); renderSessions(); renderMessages();
+  await triggerAiReply(null);
+}
+
+function collectWorldbookHits(entries, recentText) {
+  return (entries || []).filter(lb => {
+    if (lb.enabled === false || !lb.content) return false;
+    if (lb.alwaysActive) return true;
+    return lb.keys && lb.keys.split(/[,，]/).some(k => k.trim() && recentText.includes(k.trim().toLowerCase()));
+  }).map(lb => `- ${lb.title ? `【${lb.title}】` : ''}${lb.content}`);
+}
+
+function buildApiMessages(ch, historyMsgs) {
+  const u = state.userProfile || {};
+  const recentText = historyMsgs.map(m => m.content).join('\n').toLowerCase();
+  const globalHits = collectWorldbookHits(state.globalLorebook, recentText);
+  const charHits = collectWorldbookHits(ch.lorebook, recentText);
+  const allHits = [...globalHits, ...charHits];
+
+  const sysParts = [
+    state.params.systemPrefix,
+    `角色名：${ch.name}\n人设：${ch.persona}`,
+    u.name || u.persona ? `对话对象（玩家/我）：${u.name || '我'}${u.persona ? `\n玩家设定：${u.persona}` : ''}` : '',
+    allHits.length ? `【当前生效的世界书设定与回忆碎片】：\n${allHits.join('\n')}` : ''
+  ].filter(Boolean);
+
+  const apiMsgs = [{ role: 'system', content: sysParts.join('\n\n') }];
+  for (const m of historyMsgs) {
+    if (!m.content && !(m.images && m.images.length)) continue;
+    if (m.role === 'user' && m.images && m.images.length) {
+      const parts = [];
+      if (m.content) parts.push({ type: 'text', text: m.content });
+      m.images.forEach(url => parts.push({ type: 'image_url', image_url: { url } }));
+      apiMsgs.push({ role: 'user', content: parts });
+    } else {
+      apiMsgs.push({ role: m.role, content: m.content });
+    }
+  }
+  return apiMsgs;
+}
+
+async function triggerAiReply(reuseTargetMsg) {
+  const s = getSession(), ch = getChar(state.currentCharId);
+  const pv = state.providers.find(p => p.id === state.activeProviderId);
+  let msgObj = reuseTargetMsg;
+  if (!msgObj) {
+    msgObj = { role: 'assistant', content: '✨ 正在书写心意…', swipes: [], swipeIdx: 0 };
+    s.messages.push(msgObj);
+  } else {
+    msgObj.content = '✨ 正在重写心意…';
+  }
+  const msgIdx = s.messages.indexOf(msgObj);
+  renderMessages();
+
+  if (!pv || !pv.apiKey) {
+    await new Promise(r => setTimeout(r, 420));
+    const demos = [
+      `*轻轻晃了晃手里的玻璃瓶，微笑着看向你* 「只要和${ch.name}在一起，连空气都是柑橘与蓝莓的味道呢。」`,
+      `“别担心，*为你披上外套* 不管发生什么，今天的手账里只许写开心的事哦~”`,
+      `*指尖轻点着笔记本边缘，认真地看着你* 「这页手账，我想和你一起写满。」`
+    ];
+    const reply = demos[Math.floor(Math.random() * demos.length)];
+    msgObj.content = reply;
+    if (!msgObj.swipes) msgObj.swipes = [];
+    msgObj.swipes.push(reply);
+    msgObj.swipeIdx = msgObj.swipes.length - 1;
+    saveState(); renderMessages(); return;
+  }
+
+  const history = s.messages.slice(0, msgIdx).slice(-(state.params.contextLimit || 20));
+  const payload = {
+    model: pv.model || 'gpt-4o-mini',
+    messages: buildApiMessages(ch, history),
+    temperature: Number(state.params.temperature ?? 0.85),
+    top_p: Number(state.params.top_p ?? 0.9),
+    max_tokens: Number(state.params.max_tokens ?? 1024),
+    stream: !!state.params.stream
+  };
+
+  activeAbortController = new AbortController();
+  setGeneratingState(true);
+  const box = document.getElementById('chatMessages');
+
+  try {
+    const url = pv.baseUrl.replace(/\/+$/, '') + '/chat/completions';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${pv.apiKey}` },
+      body: JSON.stringify(payload),
+      signal: activeAbortController.signal
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    if (payload.stream && res.body) {
+      msgObj.content = '';
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const line of lines) {
+          const t = line.trim();
+          if (!t.startsWith('data:') || t === 'data: [DONE]') continue;
+          try {
+            const j = JSON.parse(t.slice(5).trim());
+            const delta = j.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              msgObj.content += delta;
+              const bubbleEl = document.getElementById(`msgBubble_${msgIdx}`);
+              if (bubbleEl) {
+                bubbleEl.textContent = msgObj.content;
+                if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 110) box.scrollTop = box.scrollHeight;
+              }
+            }
+          } catch {}
+        }
+      }
+      if (!msgObj.content) msgObj.content = '（空回复）';
+    } else {
+      const data = await res.json();
+      msgObj.content = data.choices?.[0]?.message?.content || '（空回复）';
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      msgObj.content = msgObj.content && !msgObj.content.startsWith('✨ 正在') ? msgObj.content + '\n\n（已停笔）' : '（已停笔）';
+    } else {
+      msgObj.content = `⚠️ 通信电波受阻：${err.message}`;
+    }
+  } finally {
+    activeAbortController = null;
+    setGeneratingState(false);
+    if (!msgObj.swipes) msgObj.swipes = [];
+    msgObj.swipes.push(msgObj.content);
+    msgObj.swipeIdx = msgObj.swipes.length - 1;
+    renderMessages(false);
+    saveState();
+  }
+}
+
+function downloadJsonFile(obj, filename) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = filename; a.click();
+}
+function exportChatJSON() {
+  downloadJsonFile(state, `citrus-blueberry-backup-${new Date().toISOString().slice(0, 10)}.json`);
+}
+function importBackupJson(e) {
+  const file = e.target?.files?.[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async ev => { try { state = { ...structuredClone(DEFAULT_STATE), ...JSON.parse(ev.target.result) }; await saveState(true); location.reload(); } catch { alert('JSON 格式不太对哦~'); } };
+  reader.readAsText(file);
+}
+
+/* ================= 6. 选人大厅、JSON 角色卡导入/导出 & SNS 主页 ================= */
+function toggleOverlayPage(type, charId) {
+  if (charId) state.editingCharId = charId;
+  const hall = document.getElementById('overlay-hall');
+  const sns = document.getElementById('overlay-sns');
+  const wb = document.getElementById('overlay-worldbook');
+
+  if (type === 'hall') {
+    const open = !hall?.classList.contains('open') || !!charId;
+    sns?.classList.remove('open'); wb?.classList.remove('open');
+    hall?.classList.toggle('open', open);
+    if (open) renderHall();
+  } else if (type === 'sns') {
+    hall?.classList.remove('open'); wb?.classList.remove('open');
+    sns?.classList.add('open'); renderSns();
+  } else if (type === 'worldbook') {
+    const open = !wb?.classList.contains('open');
+    hall?.classList.remove('open'); sns?.classList.remove('open');
+    wb?.classList.toggle('open', open);
+    if (open) renderWorldbook();
+  }
+  document.getElementById('navBtnChar')?.classList.toggle('active-pill', hall?.classList.contains('open'));
+  document.getElementById('navBtnWorldbook')?.classList.toggle('active-pill', wb?.classList.contains('open'));
+}
+function closeAllOverlays() {
+  ['overlay-hall', 'overlay-sns', 'overlay-worldbook'].forEach(id => document.getElementById(id)?.classList.remove('open'));
+  document.getElementById('navBtnChar')?.classList.remove('active-pill');
+  document.getElementById('navBtnWorldbook')?.classList.remove('active-pill');
+}
+function openCurrentCharSNS() { state.editingCharId = state.currentCharId; toggleOverlayPage('sns', state.currentCharId); }
 
 function renderHall() {
-  const row = document.getElementById('hallCardsRow');
-  row.innerHTML = state.chars.map(c => `
-    <div class="otome-card" data-accent="${c.accent}" onclick="openCharSNS('${c.id}')">
+  const row = document.getElementById('hallCardsRow'); if (!row) return;
+  row.innerHTML = state.chars.map((c, i) => `
+    <div class="otome-card" data-accent="${c.accent || 'orange'}" onclick="toggleOverlayPage('sns','${c.id}')">
       <div class="otome-card-top-meta">
-        <span>${c.accent === 'orange' ? '🍊 CITRUS' : '🫐 BERRY'}</span>
-        <span>${c.id === state.currentCharId ? '✦ 当前对话中' : '点击看档案'}</span>
+        <span>No.0${i + 1} · ${c.accent === 'orange' ? '🍊 柑橘' : '🫐 蓝莓'}</span>
+        <span>${c.id === state.currentCharId ? '✦ 对话中' : ''}</span>
       </div>
       <div class="otome-portrait-box">
-        ${c.portrait ? `<img src="${c.portrait}">` : `<div style="font-size:54px;">${c.emoji}</div><div style="font-size:12px;color:var(--text-sub);margin-top:6px;">暂无立绘</div>`}
-        <button class="upload-mini-btn" onclick="event.stopPropagation(); openImageEditor({type:'portrait', charId:'${c.id}'})">📷 换立绘</button>
+        ${c.portrait ? `<img src="${c.portrait}">` : `<span style="font-size:54px;">${c.accent === 'orange' ? '🍊' : '🫐'}</span><span class="sub-hint">点击右下角上传立绘</span>`}
+        <button class="upload-mini-btn" onclick="event.stopPropagation();openImageEditor('portrait','${c.id}')">📷 换立绘</button>
       </div>
       <div class="otome-info">
         <div class="otome-name">${escapeHtml(c.name)}</div>
         <div class="otome-tag">${escapeHtml(c.tag)}</div>
       </div>
       <div class="otome-card-footer">
-        <span>${escapeHtml(c.handle)}</span>
-        <button class="btn btn-orange btn-sm" onclick="event.stopPropagation(); switchCharAndChat('${c.id}')">直接开聊</button>
+        <button class="btn btn-orange btn-sm" onclick="event.stopPropagation();selectAndChatChar('${c.id}')">💬 开聊</button>
+        <div style="display:flex;gap:4px;">
+          <button class="icon-tiny-btn" title="导出角色卡 JSON" onclick="event.stopPropagation();exportCharCardJson('${c.id}')">📤</button>
+          ${state.chars.length > 1 ? `<button class="icon-tiny-btn" title="删除角色" onclick="event.stopPropagation();deleteChar('${c.id}')">✕</button>` : ''}
+        </div>
       </div>
-    </div>
-  `).join('') + `
-    <div class="otome-add-card" onclick="addNewChar()">
-      <div style="font-size:34px;">＋</div>
-      <div style="font-weight:700;">新建角色档案</div>
+    </div>`).join('') + `
+    <div class="otome-add-card" onclick="addChar()">
+      <span style="font-size:32px;">＋</span>
+      <strong>新建手账角色卡</strong>
     </div>`;
 }
 
-function addNewChar() {
+function normalizeStLoreEntries(entriesObj) {
+  const arr = Array.isArray(entriesObj) ? entriesObj : Object.values(entriesObj || {});
+  return arr.filter(Boolean).map((it, idx) => ({
+    id: 'lb_' + Date.now() + '_' + idx,
+    title: it.comment || it.name || it.title || `词条 #${idx + 1}`,
+    keys: Array.isArray(it.key) ? it.key.join(', ') : Array.isArray(it.keys) ? it.keys.join(', ') : (it.keys || ''),
+    alwaysActive: Boolean(it.constant || it.alwaysActive),
+    enabled: it.disable !== undefined ? !it.disable : (it.enabled !== undefined ? !!it.enabled : true),
+    content: it.content || ''
+  }));
+}
+
+function parseImportedCharObject(raw, idxOffset = 0) {
+  const d = (raw.spec === 'chara_card_v2' && raw.data) ? raw.data : raw;
+  const isSt = d.first_mes !== undefined || d.description !== undefined || d.personality !== undefined || raw.spec === 'chara_card_v2';
+  const accent = d.accent || ((state.chars.length + idxOffset) % 2 === 0 ? 'orange' : 'purple');
+
+  let persona = d.persona || '';
+  if (isSt && !persona) {
+    persona = [
+      d.description ? `【角色描述】\n${d.description}` : '',
+      d.personality ? `【性格特征】\n${d.personality}` : '',
+      d.scenario ? `【背景舞台】\n${d.scenario}` : '',
+      d.system_prompt ? `【额外指令】\n${d.system_prompt}` : '',
+      d.mes_example ? `【对话风格示例】\n${d.mes_example}` : ''
+    ].filter(Boolean).join('\n\n');
+  }
+
+  let lorebook = Array.isArray(d.lorebook) ? d.lorebook : [];
+  if (d.character_book?.entries) {
+    lorebook = normalizeStLoreEntries(d.character_book.entries);
+  }
+
+  const tagsArr = Array.isArray(d.tags) ? d.tags.slice(0, 3).join(' · ') : '';
+  return {
+    id: 'char_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    name: d.name || '未命名旅伴',
+    handle: d.handle || `@${(d.name || 'card').replace(/\s+/g, '_').toLowerCase()}`,
+    tag: d.tag || tagsArr || (d.creator ? `by ${d.creator}` : '导入手账角色卡'),
+    accent,
+    avatar: d.avatar || '',
+    portrait: d.portrait || '',
+    banner: d.banner || '',
+    persona: persona || '温柔体贴的伙伴。',
+    greeting: d.greeting || d.first_mes || '你好呀，很高兴遇见你~',
+    bonds: Array.isArray(d.bonds) ? d.bonds : ['好感度：Lv.1 初遇', '纪念日：今日导入', '专属暗号：秘密'],
+    lorebook,
+    album: Array.isArray(d.album) && d.album.length === 3 ? d.album : ['', '', '']
+  };
+}
+
+function importCharCardJson(e) {
+  const files = Array.from(e.target?.files || []);
+  if (!files.length) return;
+  let importedCount = 0;
+  Promise.all(files.map(file => new Promise(resolve => {
+    const r = new FileReader();
+    r.onload = ev => {
+      try {
+        const json = JSON.parse(ev.target.result);
+        const list = Array.isArray(json) ? json : [json];
+        list.forEach((item, idx) => {
+          state.chars.push(parseImportedCharObject(item, idx));
+          importedCount++;
+        });
+      } catch (err) { console.warn('解析角色卡失败:', file.name, err); }
+      resolve();
+    };
+    r.readAsText(file);
+  }))).then(() => {
+    e.target.value = '';
+    if (!importedCount) return alert('没有识别到有效的角色卡 JSON 哦~');
+    saveState(); renderHall();
+    alert(`✨ 成功导入 ${importedCount} 张角色卡！`);
+  });
+}
+
+function exportCharCardJson(id) {
+  const ch = getChar(id); if (!ch) return;
+  downloadJsonFile(ch, `${ch.name || 'character'}-card.json`);
+}
+
+function selectAndChatChar(id) {
+  state.currentCharId = id;
+  let sess = state.sessions.find(s => s.charId === id);
+  if (!sess) {
+    const ch = getChar(id);
+    sess = { id: 'sess_' + Date.now(), charId: id, title: `${ch.name}的新手账`, messages: [{ role: 'assistant', content: ch.greeting }] };
+    state.sessions.unshift(sess);
+  }
+  state.currentSessionId = sess.id; editingMsgIndex = -1;
+  saveState(); closeAllOverlays(); renderSessions(); renderChatHeader(); renderMessages();
+}
+function confirmSwitchToChar() { selectAndChatChar(state.editingCharId || state.currentCharId); }
+function addChar() {
   const id = 'char_' + Date.now();
   state.chars.push({
-    id, name: '新角色', handle: '@new_character', accent: state.chars.length % 2 ? 'purple' : 'orange',
-    emoji: '✨', tag: '自定义角色 · 点击编辑', portrait: '', avatar: '', banner: '', album: ['', '', ''],
-    bio: '在这里写下 TA 的故事...', systemPrompt: '你是一个温柔有趣的二次元角色。',
-    bond: { relation: '初遇', mood: '期待', place: '手账世界', item: '钢笔' }
+    id, name: '新旅伴', handle: '@new_memory', tag: '复古手账 · 新相遇', accent: 'orange',
+    avatar: '', portrait: '', banner: '', persona: '温柔体贴的伙伴。', greeting: '你好呀，很高兴遇见你~',
+    bonds: ['好感度：Lv.1 初遇', '纪念日：今日', '专属暗号：秘密'], lorebook: [], album: ['', '', '']
   });
   saveState(); renderHall();
 }
+function deleteChar(id) {
+  if (state.chars.length <= 1) return;
+  state.chars = state.chars.filter(c => c.id !== id);
+  if (state.currentCharId === id) selectAndChatChar(state.chars[0].id);
+  saveState(); renderHall();
+}
+function toggleAccentColor() {
+  const ch = getChar(state.editingCharId || state.currentCharId);
+  ch.accent = ch.accent === 'orange' ? 'purple' : 'orange';
+  saveState(); renderSns(); renderHall(); renderChatHeader();
+}
 
-function openCurrentCharSNS() { openCharSNS(state.currentCharId); }
-function openCharSNS(charId) { state.viewingCharId = charId; toggleOverlayPage('sns'); }
-
-function renderSNS() {
-  const c = getChar(state.viewingCharId);
-  document.getElementById('snsBannerBox').innerHTML = (c.banner ? `<img src="${c.banner}">` : `<span style="color:var(--text-sub);font-size:13px;">点击右下角上传封面图 ✨</span>`) +
-    `<button class="upload-mini-btn" onclick="openImageEditor({type:'banner', charId:'${c.id}'})">📷 换封面</button>`;
+function renderSns() {
+  const ch = getChar(state.editingCharId || state.currentCharId); if (!ch) return;
+  const acc = ch.accent || 'orange';
+  document.getElementById('snsProfileCard')?.setAttribute('data-accent', acc);
+  const badge = document.getElementById('snsThemeBadge');
+  if (badge) badge.textContent = acc === 'orange' ? '🍊 暖橙系档案' : '🫐 蓝莓系档案';
+  const bn = document.getElementById('snsBannerBox');
+  if (bn) bn.innerHTML = `${ch.banner ? `<img src="${ch.banner}">` : '<span class="sub-hint">点击右下角上传 3:1 SNS 封面横幅</span>'}<button class="upload-mini-btn" onclick="openImageEditor('banner','${ch.id}')">🖼️ 换封面</button>`;
   const av = document.getElementById('snsAvatarBox');
-  av.innerHTML = c.avatar ? `<img src="${c.avatar}">` : c.emoji;
-  av.onclick = () => openImageEditor({ type: 'avatar', charId: c.id });
-  document.getElementById('snsNameInput').value = c.name;
-  document.getElementById('snsHandleInput').value = c.handle;
-  document.getElementById('snsThemeBadge').textContent = c.accent === 'orange' ? '🍊 暖橙系档案' : '🫐 蓝紫系档案';
+  if (av) { av.innerHTML = ch.avatar ? `<img src="${ch.avatar}">` : (acc === 'orange' ? '🍊' : '🫐'); av.onclick = () => openImageEditor('avatar', ch.id); }
+  const nameInp = document.getElementById('snsNameInput'), handleInp = document.getElementById('snsHandleInput');
+  if (nameInp) nameInp.value = ch.name || '';
+  if (handleInp) handleInp.value = ch.handle || '';
 
-  document.getElementById('snsModulesList').innerHTML = `
-    <div class="retro-frame sns-module">
-      <div class="sns-module-header"><span>📖 角色简介 & 人设提示词 (System Prompt)</span></div>
-      <textarea class="sns-textarea" placeholder="简介..." oninput="updateCharField('bio', this.value)">${escapeHtml(c.bio)}</textarea>
-      <textarea class="sns-textarea" style="margin-top:8px;" placeholder="AI 扮演人设提示词..." oninput="updateCharField('systemPrompt', this.value)">${escapeHtml(c.systemPrompt)}</textarea>
+  const list = document.getElementById('snsModulesList'); if (!list) return;
+  list.innerHTML = `
+    <div class="retro-frame sns-module" data-accent="${acc}">
+      <div class="sns-module-header"><span>📖 角色设定 & 开场白</span></div>
+      <div class="param-row" style="margin-bottom:10px;"><span class="sub-hint">一句话标签：</span>
+        <input class="text-input-sm" value="${escapeHtml(ch.tag)}" oninput="updateCharField('tag', this.value)"></div>
+      <div class="param-row" style="margin-bottom:10px;"><span class="sub-hint">核心人设（自动注入 System Prompt）：</span>
+        <textarea class="sns-textarea" oninput="updateCharField('persona', this.value)">${escapeHtml(ch.persona)}</textarea></div>
+      <div class="param-row"><span class="sub-hint">新对话开场白：</span>
+        <textarea class="sns-textarea" oninput="updateCharField('greeting', this.value)">${escapeHtml(ch.greeting)}</textarea></div>
     </div>
-    <div class="retro-frame sns-module">
-      <div class="sns-module-header"><span>💞 羁绊手账卡片</span></div>
+    <div class="retro-frame sns-module" data-accent="${acc}">
+      <div class="sns-module-header">
+        <span>📖 TA 的专属世界书（${(ch.lorebook || []).length} 条）</span>
+        <button class="btn btn-ghost btn-sm" onclick="openCharWorldbook('${ch.id}')">在世界书界面管理 ➔</button>
+      </div>
+      <span class="sub-hint">提示：点击右上角可直接进入独立世界书页面，支持常驻/关键词切换与 JSON 导入导出~</span>
+    </div>
+    <div class="retro-frame sns-module" data-accent="${acc}">
+      <div class="sns-module-header"><span>💞 羁绊纪念手账</span><button class="btn btn-ghost btn-sm" onclick="addBond()">+ 记一笔</button></div>
       <div class="bond-grid">
-        <div class="bond-item"><div class="bond-label">关系</div><input class="bond-input" value="${escapeHtml(c.bond.relation)}" oninput="updateCharBond('relation', this.value)"></div>
-        <div class="bond-item"><div class="bond-label">今日心情</div><input class="bond-input" value="${escapeHtml(c.bond.mood)}" oninput="updateCharBond('mood', this.value)"></div>
-        <div class="bond-item"><div class="bond-label">常去地点</div><input class="bond-input" value="${escapeHtml(c.bond.place)}" oninput="updateCharBond('place', this.value)"></div>
-        <div class="bond-item"><div class="bond-label">纪念信物</div><input class="bond-input" value="${escapeHtml(c.bond.item)}" oninput="updateCharBond('item', this.value)"></div>
+        ${(ch.bonds || []).map((b, i) => `
+          <div class="bond-item">
+            <div class="bond-label" style="display:flex;justify-content:space-between;"><span>纪念 #${i + 1}</span><span style="cursor:pointer;" onclick="deleteBond(${i})">✕</span></div>
+            <input class="bond-input" value="${escapeHtml(b)}" oninput="updateBond(${i}, this.value)">
+          </div>`).join('')}
       </div>
     </div>
-    <div class="retro-frame sns-module">
-      <div class="sns-module-header"><span>📷 拍立得相册（点击格子上传裁剪）</span></div>
+    <div class="retro-frame sns-module" data-accent="${acc}">
+      <div class="sns-module-header"><span>📷 拍立得纪念相册</span></div>
       <div class="sns-album-grid">
-        ${c.album.map((img, i) => `<div class="album-slot" onclick="openImageEditor({type:'album', charId:'${c.id}', slotIdx:${i}})">${img ? `<img src="${img}">` : '+ 添加照片'}</div>`).join('')}
+        ${(ch.album || ['', '', '']).map((img, i) => `<div class="album-slot" onclick="openImageEditor('album','${ch.id}',${i})">${img ? `<img src="${img}">` : '📷 点击上传'}<span class="album-slot-cap">MEMORY #0${i + 1}</span></div>`).join('')}
       </div>
+    </div>
+    <div class="cyber-setting-addon-card">
+      <div class="cyber-setting-addon-title">🌌 SNS 主页背景壁纸</div>
+      <div class="cyber-setting-row"><span>框外底部背景：</span><div class="btn-group">
+        <label class="cyber-mini-btn" style="cursor:pointer;">🖼️ 上传<input type="file" accept="image/*" hidden onchange="uploadBgImage('snsOuter',event)"></label>
+        <button class="cyber-mini-btn" onclick="clearBgImage('snsOuter')">清除</button></div></div>
+      <input type="range" min="0" max="1" step="0.05" value="${state.backgrounds.snsOuter.opacity ?? 0.35}" oninput="updateBgOpacity('snsOuter',this.value)">
+      <div class="cyber-setting-row"><span>档案框内背景：</span><div class="btn-group">
+        <label class="cyber-mini-btn" style="cursor:pointer;">🖼️ 上传<input type="file" accept="image/*" hidden onchange="uploadBgImage('snsInner',event)"></label>
+        <button class="cyber-mini-btn" onclick="clearBgImage('snsInner')">清除</button></div></div>
+      <input type="range" min="0" max="1" step="0.05" value="${state.backgrounds.snsInner.opacity ?? 0.35}" oninput="updateBgOpacity('snsInner',this.value)">
     </div>`;
 }
 
 function saveCurrentCharMeta() {
-  const c = getChar(state.viewingCharId);
-  c.name = document.getElementById('snsNameInput').value;
-  c.handle = document.getElementById('snsHandleInput').value;
-  saveState(); renderChatHeader();
+  const ch = getChar(state.editingCharId || state.currentCharId);
+  ch.name = document.getElementById('snsNameInput')?.value || ch.name;
+  ch.handle = document.getElementById('snsHandleInput')?.value || ch.handle;
+  saveState(); renderChatHeader(); renderSessions();
 }
-function updateCharField(k, v) { getChar(state.viewingCharId)[k] = v; saveState(); }
-function updateCharBond(k, v) { getChar(state.viewingCharId).bond[k] = v; saveState(); }
-function toggleAccentColor() {
-  const c = getChar(state.viewingCharId);
-  c.accent = c.accent === 'orange' ? 'purple' : 'orange';
-  saveState(); renderSNS(); renderHall();
+function updateCharField(field, val) { const ch = getChar(state.editingCharId || state.currentCharId); ch[field] = val; saveState(); renderChatHeader(); }
+function addBond() { const ch = getChar(state.editingCharId || state.currentCharId); ch.bonds = ch.bonds || []; ch.bonds.push('新羁绊：点击编辑'); saveState(); renderSns(); }
+function updateBond(i, val) { const ch = getChar(state.editingCharId || state.currentCharId); if (ch.bonds) ch.bonds[i] = val; saveState(); }
+function deleteBond(i) { const ch = getChar(state.editingCharId || state.currentCharId); ch.bonds?.splice(i, 1); saveState(); renderSns(); }
+
+/* ================= 6.5 独立世界书界面 (Worldbook) ================= */
+function openCharWorldbook(charId) {
+  wbScope = 'char';
+  wbCharId = charId;
+  toggleOverlayPage('worldbook');
 }
-function confirmSwitchToChar() { switchCharAndChat(state.viewingCharId); }
-function switchCharAndChat(charId) {
-  state.currentCharId = charId;
-  let sess = state.sessions.find(s => s.charId === charId);
-  if (!sess) {
-    const c = getChar(charId);
-    sess = { id: 'sess_' + Date.now(), charId, title: `与 ${c.name} 的对话`, messages: [] };
-    state.sessions.unshift(sess);
+function setWbScope(scope) { wbScope = scope; renderWorldbook(); }
+function setWbCharId(id) { wbCharId = id; renderWorldbook(); }
+
+function getActiveWbList() {
+  if (wbScope === 'global') {
+    state.globalLorebook = state.globalLorebook || [];
+    return state.globalLorebook;
   }
-  state.currentSessionId = sess.id;
-  saveState(); closeAllOverlays(); renderSessionList(); renderChatHeader(); renderMessages();
+  const ch = getChar(wbCharId);
+  ch.lorebook = ch.lorebook || [];
+  return ch.lorebook;
 }
 
-/* ================= 6. 聊天系统 & HTML/Think/正则渲染 ================= */
-function getCurrentSession() {
-  return state.sessions.find(s => s.id === state.currentSessionId) || state.sessions[0];
-}
-function renderSessionList() {
-  const list = document.getElementById('sessionList');
-  list.innerHTML = state.sessions.map(s => `
-    <div class="session-item ${s.id === state.currentSessionId ? 'active' : ''}" onclick="selectSession('${s.id}')">
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.title)}</span>
-      <button class="icon-tiny-btn" onclick="event.stopPropagation(); deleteSession('${s.id}')">✕</button>
-    </div>
-  `).join('');
-}
-function selectSession(id) {
-  state.currentSessionId = id;
-  const s = getCurrentSession();
-  if (s) state.currentCharId = s.charId;
-  saveState(); renderSessionList(); renderChatHeader(); renderMessages();
-}
-function createNewSession() {
-  const c = getChar(state.currentCharId);
-  const s = { id: 'sess_' + Date.now(), charId: c.id, title: `${c.name} · 新手账`, messages: [] };
-  state.sessions.unshift(s);
-  state.currentSessionId = s.id;
-  saveState(); renderSessionList(); renderMessages();
-}
-function deleteSession(id) {
-  if (state.sessions.length <= 1) return alert('至少保留一条对话记录哦~');
-  state.sessions = state.sessions.filter(s => s.id !== id);
-  if (state.currentSessionId === id) state.currentSessionId = state.sessions[0].id;
-  saveState(); renderSessionList(); renderChatHeader(); renderMessages();
-}
-function exportChatJSON() {
-  const blob = new Blob([JSON.stringify(getCurrentSession(), null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `chat_${Date.now()}.json`;
-  a.click();
-}
-function renderChatHeader() {
-  const c = getChar(state.currentCharId);
-  const av = document.getElementById('chatHeaderAvatar');
-  av.innerHTML = c.avatar ? `<img src="${c.avatar}">` : c.emoji;
-  document.getElementById('chatHeaderName').textContent = c.name;
-  const p = state.providers.find(x => x.id === state.activeProviderId);
-  document.getElementById('chatModeBadge').textContent = p && p.key ? p.model : '演示模式';
-}
+function renderWorldbook() {
+  const gBtn = document.getElementById('wbScopeGlobalBtn');
+  const cBtn = document.getElementById('wbScopeCharBtn');
+  const sel = document.getElementById('wbCharSelect');
+  const hint = document.getElementById('wbScopeHint');
+  if (gBtn && cBtn) {
+    gBtn.className = `btn btn-sm ${wbScope === 'global' ? 'btn-purple' : 'btn-ghost'}`;
+    cBtn.className = `btn btn-sm ${wbScope === 'char' ? 'btn-orange' : 'btn-ghost'}`;
+  }
+  if (sel) {
+    sel.style.display = wbScope === 'char' ? 'inline-block' : 'none';
+    sel.innerHTML = state.chars.map(c => `<option value="${c.id}" ${c.id === wbCharId ? 'selected' : ''}>${c.accent === 'orange' ? '🍊' : '🫐'} ${escapeHtml(c.name)}</option>`).join('');
+  }
+  if (hint) {
+    const ch = getChar(wbCharId);
+    hint.textContent = wbScope === 'global'
+      ? '🌐 当前查看【全局通用世界书】：所有角色对话都会读取。🔵常驻 会一直注入，🟢关键词 会在聊到对应词语时自动触发。'
+      : `🎭 当前查看【${ch.name} 的专属世界书】：仅在与 ${ch.name} 聊天时生效。`;
+  }
 
-function formatMessageContent(raw) {
-  let text = raw;
-  let thinkHtml = '';
-  text = text.replace(/<think>([\s\S]*?)<\/think>/gi, (_, inner) => {
-    thinkHtml += `<details class="think-capsule"><summary>💭 角色内心独白（点击展开）</summary><div class="think-content">${escapeHtml(inner.trim())}</div></details>`;
-    return '';
+  const list = getActiveWbList();
+  const q = (document.getElementById('wbSearchInput')?.value || '').trim().toLowerCase();
+  const box = document.getElementById('wbEntriesList');
+  if (!box) return;
+
+  const filtered = list.map((item, idx) => ({ item, idx })).filter(({ item }) => {
+    if (!q) return true;
+    return (item.title || '').toLowerCase().includes(q) || (item.keys || '').toLowerCase().includes(q) || (item.content || '').toLowerCase().includes(q);
   });
 
-  const htmlBlocks = [];
-  text = text.replace(/```html\s*([\s\S]*?)```/gi, (_, code) => {
-    const idx = htmlBlocks.length;
-    htmlBlocks.push(code.trim());
-    return `@@HTML_BLOCK_${idx}@@`;
-  });
+  if (!filtered.length) {
+    box.innerHTML = `<div class="retro-frame wb-empty-box">📖 这里还没有词条哦~ 点击右上角 <strong>“＋ 新建词条”</strong> 或 <strong>“📥 导入世界书 JSON”</strong> 吧！</div>`;
+    return;
+  }
 
-  let safe = escapeHtml(text.trim());
-  state.regexRules.filter(r => r.enabled).forEach(r => {
-    try { safe = safe.replace(new RegExp(r.pattern, 'g'), r.replace); } catch (e) {}
-  });
-  safe = safe.replace(/\n/g, '<br>');
-
-  htmlBlocks.forEach((code, idx) => {
-    const card = `<div class="html-preview-card">
-      <div class="html-preview-bar"><span>✨ 实时 HTML 卡片预览</span><button class="btn btn-ghost btn-sm" onclick="toggleHtmlRaw(this)">源码/预览</button></div>
-      <iframe class="html-preview-iframe" sandbox="allow-scripts" srcdoc="${escapeHtml(code)}"></iframe>
-      <pre class="html-raw-code">${escapeHtml(code)}</pre>
+  box.innerHTML = filtered.map(({ item, idx }) => {
+    const enabled = item.enabled !== false;
+    const isAlways = !!item.alwaysActive;
+    return `<div class="retro-frame wb-entry-card ${enabled ? '' : 'disabled-entry'}">
+      <div class="wb-entry-head">
+        <div class="wb-entry-title-wrap">
+          <input type="checkbox" ${enabled ? 'checked' : ''} onchange="updateWbField(${idx},'enabled',this.checked)" title="启用/禁用此词条">
+          <input class="wb-title-input" placeholder="词条标题 / 备注..." value="${escapeHtml(item.title || '')}" oninput="updateWbField(${idx},'title',this.value)">
+        </div>
+        <div class="btn-group">
+          <button class="wb-mode-pill ${isAlways ? 'is-always' : 'is-keyword'}" onclick="updateWbField(${idx},'alwaysActive',${!isAlways},true)">
+            ${isAlways ? '🔵 常驻生效' : '🟢 关键词触发'}
+          </button>
+          <button class="icon-tiny-btn" onclick="deleteWbEntry(${idx})" title="删除词条">✕</button>
+        </div>
+      </div>
+      ${isAlways ? '' : `<input class="text-input-sm" placeholder="触发关键词（多个词用逗号隔开，如：天台, 汽水, 约定）" value="${escapeHtml(item.keys || '')}" oninput="updateWbField(${idx},'keys',this.value)">`}
+      <textarea class="sns-textarea" placeholder="写下命中后要注入给 AI 的世界观设定、回忆或人物关系..." oninput="updateWbField(${idx},'content',this.value)">${escapeHtml(item.content || '')}</textarea>
     </div>`;
-    safe = safe.replace(`@@HTML_BLOCK_${idx}@@`, card);
-  });
-  return thinkHtml + safe;
+  }).join('');
 }
 
-function toggleHtmlRaw(btn) {
-  const card = btn.closest('.html-preview-card');
-  const iframe = card.querySelector('.html-preview-iframe');
-  const pre = card.querySelector('.html-raw-code');
-  const showRaw = pre.style.display !== 'block';
-  pre.style.display = showRaw ? 'block' : 'none';
-  iframe.style.display = showRaw ? 'none' : 'block';
+function addWbEntry() {
+  const list = getActiveWbList();
+  list.unshift({ id: 'wb_' + Date.now(), title: '新世界书词条', keys: '', alwaysActive: false, enabled: true, content: '' });
+  saveState(); renderWorldbook();
 }
-
-function renderMessages() {
-  const box = document.getElementById('chatMessages');
-  const sess = getCurrentSession();
-  const c = getChar(state.currentCharId);
-  const charAv = c.avatar ? `<img src="${c.avatar}">` : c.emoji;
-  box.innerHTML = sess.messages.map((m, idx) => `
-    <div class="msg-row ${m.role}">
-      <div class="msg-avatar" onclick="${m.role === 'assistant' ? 'openCurrentCharSNS()' : ''}">${m.role === 'user' ? '🎀' : charAv}</div>
-      <div class="msg-bubble-wrap">
-        <div class="msg-bubble selectable-text">${m.role === 'user' ? escapeHtml(m.content).replace(/\n/g, '<br>') : formatMessageContent(m.content)}</div>
-        <div class="msg-actions">
-          <button class="msg-act-btn" onclick="deleteMessage(${idx})">删除</button>
-        </div>
-      </div>
-    </div>
-  `).join('');
-  box.scrollTop = box.scrollHeight;
+function updateWbField(idx, field, val, needRender = false) {
+  const list = getActiveWbList();
+  if (!list[idx]) return;
+  list[idx][field] = val;
+  saveState();
+  if (needRender || field === 'enabled') renderWorldbook();
 }
-
-function deleteMessage(idx) {
-  getCurrentSession().messages.splice(idx, 1);
-  saveState(); renderMessages();
+function deleteWbEntry(idx) {
+  const list = getActiveWbList();
+  list.splice(idx, 1);
+  saveState(); renderWorldbook();
 }
-function handleChatKeydown(e) {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+function exportWorldbookJson() {
+  const list = getActiveWbList();
+  const name = wbScope === 'global' ? 'global-worldbook' : `${getChar(wbCharId).name}-worldbook`;
+  downloadJsonFile({ entries: list }, `${name}.json`);
 }
-async function sendMessage() {
-  const input = document.getElementById('chatInput');
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  const sess = getCurrentSession();
-  sess.messages.push({ role: 'user', content: text });
-  saveState(); renderMessages();
-  await generateReply(sess);
-}
-async function rerollLastMessage() {
-  const sess = getCurrentSession();
-  if (sess.messages.length && sess.messages[sess.messages.length - 1].role === 'assistant') sess.messages.pop();
-  await generateReply(sess);
-}
-
-async function generateReply(sess) {
-  const c = getChar(state.currentCharId);
-  const p = state.providers.find(x => x.id === state.activeProviderId);
-  sess.messages.push({ role: 'assistant', content: '⏳ 正在翻阅手账思考中...' });
-  renderMessages();
-
-  let reply = '';
-  if (!p || !p.key || !p.url) {
-    await new Promise(r => setTimeout(r, 450));
-    reply = `<think>制作人大人发来了消息，用${c.name}的口吻温柔回应吧~</think>*轻轻合上手账本，抬头对你露出微笑。*\n\n“收到啦！现在是本地演示模式，去右上角【设置参数与API】填入你的 API Key 就能和我真正连线聊天咯~”`;
-  } else {
+function importWorldbookJson(e) {
+  const file = e.target?.files?.[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => {
     try {
-      const history = sess.messages.slice(0, -1).slice(-state.params.ctx).map(m => ({ role: m.role, content: m.content }));
-      const res = await fetch(p.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${p.key}` },
-        body: JSON.stringify({
-          model: p.model,
-          messages: [{ role: 'system', content: c.systemPrompt }, ...history],
-          temperature: Number(state.params.temp),
-          top_p: Number(state.params.topP),
-          frequency_penalty: Number(state.params.freq),
-          presence_penalty: Number(state.params.pres),
-          max_tokens: Number(state.params.maxTokens)
-        })
-      });
-      const data = await res.json();
-      reply = data.choices?.[0]?.message?.content || JSON.stringify(data);
-    } catch (err) {
-      reply = `⚠ 请求失败：${err.message}`;
-    }
-  }
-  sess.messages[sess.messages.length - 1].content = reply;
-  saveState(); renderMessages();
-}
-
-/* ================= 7. 参数调音台 / 正则 / API 供应商 ================= */
-function renderTunerParams() {
-  const p = state.params;
-  document.getElementById('tuner-params').innerHTML = `
-    <div class="btn-group-wrap">
-      <button class="btn btn-ghost btn-sm" onclick="applyPreset('creative')">✨ 细腻文风</button>
-      <button class="btn btn-ghost btn-sm" onclick="applyPreset('balanced')">⚖️ 均衡日常</button>
-      <button class="btn btn-ghost btn-sm" onclick="applyPreset('logic')">🧠 严谨逻辑</button>
-    </div>
-    ${[
-      ['temp', 'Temperature', 0, 2, 0.05], ['topP', 'Top P', 0, 1, 0.05],
-      ['freq', 'Frequency Penalty', -2, 2, 0.1], ['pres', 'Presence Penalty', -2, 2, 0.1],
-      ['maxTokens', 'Max Tokens', 256, 8192, 256], ['ctx', '历史上下文条数', 2, 60, 2]
-    ].map(([k, label, min, max, step]) => `
-      <div class="param-row">
-        <div class="param-label-row"><span>${label}</span><span class="param-val" id="val-${k}">${p[k]}</span></div>
-        <input type="range" min="${min}" max="${max}" step="${step}" value="${p[k]}" oninput="updateParam('${k}', this.value)">
-      </div>
-    `).join('')}`;
-}
-function updateParam(k, v) { state.params[k] = Number(v); document.getElementById('val-' + k).textContent = v; saveState(); }
-function applyPreset(type) {
-  const map = { creative: { temp: 1.05, topP: 0.95 }, balanced: { temp: 0.8, topP: 0.9 }, logic: { temp: 0.3, topP: 0.8 } };
-  Object.assign(state.params, map[type]); saveState(); renderTunerParams();
-}
-
-function renderRegexRules() {
-  document.getElementById('tuner-regex').innerHTML = `
-    <div class="drawer-header-simple"><span class="sub-hint">按顺序实时渲染回复</span><button class="btn btn-purple btn-sm" onclick="addRegexRule()">+ 新增正则</button></div>
-    ${state.regexRules.map((r, i) => `
-      <div class="regex-card">
-        <div class="drawer-header-simple">
-          <label><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="state.regexRules[${i}].enabled=this.checked;saveState();renderMessages()"> <strong>${escapeHtml(r.name)}</strong></label>
-          <button class="icon-tiny-btn" onclick="state.regexRules.splice(${i},1);saveState();renderRegexRules();renderMessages()">✕</button>
-        </div>
-        <input class="text-input-sm" value="${escapeHtml(r.pattern)}" placeholder="正则匹配" oninput="state.regexRules[${i}].pattern=this.value;saveState()">
-        <input class="text-input-sm" value="${escapeHtml(r.replace)}" placeholder="替换为 HTML" oninput="state.regexRules[${i}].replace=this.value;saveState()">
-      </div>
-    `).join('')}`;
-}
-function addRegexRule() {
-  state.regexRules.push({ id: 'r_' + Date.now(), name: '新规则', pattern: '', replace: '', enabled: true });
-  saveState(); renderRegexRules();
-}
-
-function renderProviders() {
-  document.getElementById('tuner-api').innerHTML = `
-    <div class="drawer-header-simple"><span class="sub-hint">点击卡片切换供应商</span><button class="btn btn-orange btn-sm" onclick="addApiProvider()">+ 添加</button></div>
-    ${state.providers.map((p, i) => `
-      <div class="provider-card ${p.id === state.activeProviderId ? 'active-provider' : ''}" onclick="state.activeProviderId='${p.id}';saveState();renderProviders();renderChatHeader()">
-        <div class="drawer-header-simple">
-          <strong>${escapeHtml(p.name)}</strong>
-          ${state.providers.length > 1 ? `<button class="icon-tiny-btn" onclick="event.stopPropagation();state.providers.splice(${i},1);saveState();renderProviders()">✕</button>` : ''}
-        </div>
-        <input class="text-input-sm" value="${escapeHtml(p.url)}" placeholder="API URL" onclick="event.stopPropagation()" oninput="state.providers[${i}].url=this.value;saveState()">
-        <input class="text-input-sm" type="password" value="${escapeHtml(p.key)}" placeholder="API Key" onclick="event.stopPropagation()" oninput="state.providers[${i}].key=this.value;saveState();renderChatHeader()">
-        <input class="text-input-sm" value="${escapeHtml(p.model)}" placeholder="模型名 (如 gpt-4o-mini)" onclick="event.stopPropagation()" oninput="state.providers[${i}].model=this.value;saveState();renderChatHeader()">
-      </div>
-    `).join('')}`;
-}
-function addApiProvider() {
-  state.providers.push({ id: 'p_' + Date.now(), name: '自定义供应商', url: 'https://api.openai.com/v1/chat/completions', key: '', model: 'gpt-4o-mini' });
-  saveState(); renderProviders();
-}
-
-/* ================= 8. 贴纸系统（IndexedDB 永久保存 + 拖拽/改色/改字/镜像） ================= */
-function getActiveStickerPage() {
-  if (document.getElementById('overlay-sns').classList.contains('open')) return 'sns';
-  if (document.getElementById('overlay-hall').classList.contains('open')) return 'hall';
-  return 'chat';
-}
-
-function renderPresetStickerGrid() {
-  document.getElementById('presetStickerGrid').innerHTML = PRESET_STICKERS.map(s => `
-    <button class="sticker-preset-btn" onclick="addPresetSticker('${s.id}')">
-      <div style="width:46px;height:46px;">${s.render()}</div>
-      <span>${s.name}</span>
-    </button>
-  `).join('');
-}
-
-function addPresetSticker(presetId) {
-  const page = getActiveStickerPage();
-  const item = {
-    id: 'stk_' + Date.now(), type: 'preset', presetId,
-    x: 120 + Math.random() * 120, y: 120 + Math.random() * 120,
-    size: 86, rotate: Math.round((Math.random() - 0.5) * 20), flip: false,
-    bg: '#FBE6DA', border: '#E5956C', text: '今日心动✦'
-  };
-  state.stickers[page].push(item);
-  saveState(); renderAllStickers(); selectSticker(page, item.id);
-}
-
-function handleCustomStickerUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    const img = new Image();
-    img.onload = () => {
-      const maxDim = 480;
-      let w = img.width, h = img.height;
-      if (w > maxDim || h > maxDim) {
-        const ratio = Math.min(maxDim / w, maxDim / h);
-        w = Math.round(w * ratio); h = Math.round(h * ratio);
-      }
-      const cvs = document.createElement('canvas');
-      cvs.width = w; cvs.height = h;
-      cvs.getContext('2d').drawImage(img, 0, 0, w, h);
-      const dataUrl = cvs.toDataURL('image/png');
-      const page = getActiveStickerPage();
-      const item = { id: 'stk_' + Date.now(), type: 'image', src: dataUrl, x: 140, y: 140, size: 100, rotate: 0, flip: false };
-      state.stickers[page].push(item);
-      saveState(); renderAllStickers(); selectSticker(page, item.id);
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-  e.target.value = '';
-}
-
-function renderAllStickers() {
-  ['chat', 'hall', 'sns'].forEach(page => {
-    const canvas = document.getElementById('canvas-' + page);
-    if (!canvas) return;
-    canvas.innerHTML = '';
-    (state.stickers[page] || []).forEach(stk => {
-      const el = document.createElement('div');
-      el.className = 'sticker-item' + (selectedSticker && selectedSticker.id === stk.id ? ' selected' : '');
-      el.style.left = stk.x + 'px';
-      el.style.top = stk.y + 'px';
-      el.style.width = stk.size + 'px';
-      el.style.height = stk.size + 'px';
-      el.style.transform = `rotate(${stk.rotate}deg) scaleX(${stk.flip ? -1 : 1})`;
-
-      if (stk.type === 'image') {
-        el.innerHTML = `<img src="${stk.src}" class="sticker-white-diecut">`;
-      } else {
-        const preset = PRESET_STICKERS.find(p => p.id === stk.presetId) || PRESET_STICKERS[0];
-        el.innerHTML = preset.render(stk.bg, stk.border, stk.text);
-      }
-
-      el.onmousedown = ev => startDragSticker(ev, page, stk.id);
-      canvas.appendChild(el);
-    });
-  });
-}
-
-function startDragSticker(ev, page, id) {
-  ev.stopPropagation();
-  selectSticker(page, id);
-  const stk = state.stickers[page].find(s => s.id === id);
-  const startX = ev.clientX - stk.x, startY = ev.clientY - stk.y;
-  const onMove = m => {
-    stk.x = m.clientX - startX; stk.y = m.clientY - startY;
-    renderAllStickers();
-  };
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onUp);
-    saveState();
-  };
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
-}
-
-function getSelectedStickerObj() {
-  if (!selectedSticker) return null;
-  return (state.stickers[selectedSticker.page] || []).find(s => s.id === selectedSticker.id);
-}
-
-function selectSticker(page, id) {
-  selectedSticker = { page, id };
-  const stk = getSelectedStickerObj();
-  if (!stk) return;
-  document.getElementById('stickerScaleRange').value = stk.size;
-  document.getElementById('stickerRotateRange').value = stk.rotate;
-  const preset = stk.type === 'preset' ? PRESET_STICKERS.find(p => p.id === stk.presetId) : null;
-  document.getElementById('stickerColorPickerWrap').style.display = preset?.hasColor ? 'flex' : 'none';
-  document.getElementById('btnEditBubbleText').style.display = preset?.hasText ? 'inline-flex' : 'none';
-  document.getElementById('stickerControls').classList.add('show');
-  renderAllStickers();
-}
-
-function deselectSticker() {
-  selectedSticker = null;
-  document.getElementById('stickerControls').classList.remove('show');
-  renderAllStickers();
-}
-function updateSelectedSticker() {
-  const stk = getSelectedStickerObj(); if (!stk) return;
-  stk.size = Number(document.getElementById('stickerScaleRange').value);
-  stk.rotate = Number(document.getElementById('stickerRotateRange').value);
-  renderAllStickers(); saveState();
-}
-function duplicateSelectedSticker() {
-  const stk = getSelectedStickerObj(); if (!stk) return;
-  const copy = { ...structuredClone(stk), id: 'stk_' + Date.now(), x: stk.x + 24, y: stk.y + 24 };
-  state.stickers[selectedSticker.page].push(copy);
-  saveState(); selectSticker(selectedSticker.page, copy.id);
-}
-function flipSelectedSticker() {
-  const stk = getSelectedStickerObj(); if (!stk) return;
-  stk.flip = !stk.flip; renderAllStickers(); saveState();
-}
-function changeStickerColor(bg, border) {
-  const stk = getSelectedStickerObj(); if (!stk) return;
-  stk.bg = bg; stk.border = border; renderAllStickers(); saveState();
-}
-function editBubbleText() {
-  const stk = getSelectedStickerObj(); if (!stk) return;
-  const t = prompt('输入气泡贴纸文字（建议6字以内）：', stk.text || '今日心动✦');
-  if (t !== null) { stk.text = t; renderAllStickers(); saveState(); }
-}
-function deleteSelectedSticker() {
-  if (!selectedSticker) return;
-  state.stickers[selectedSticker.page] = state.stickers[selectedSticker.page].filter(s => s.id !== selectedSticker.id);
-  deselectSticker(); saveState();
-}
-
-/* ================= 9. 拍立得可视化框选裁剪编辑器 ================= */
-let edImg = null, edRot = 0, edFilter = 'none', edRatio = 0;
-let cropRect = { x: 40, y: 30, w: 180, h: 180 };
-
-function openImageEditor(target) {
-  editorTarget = target; edImg = null; edRot = 0; edFilter = 'none'; edRatio = 0;
-  document.getElementById('editorEmptyTip').style.display = 'block';
-  document.getElementById('cropBox').style.display = 'none';
-  const cvs = document.getElementById('editorCanvas');
-  cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height);
-  document.getElementById('imageEditorModal').classList.add('open');
-}
-function closeImageEditor() { document.getElementById('imageEditorModal').classList.remove('open'); }
-
-function loadImageToEditor(e) {
-  const file = e.target.files[0]; if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    const img = new Image();
-    img.onload = () => {
-      edImg = img;
-      document.getElementById('editorEmptyTip').style.display = 'none';
-      drawEditorCanvas();
-      initCropBox();
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-  e.target.value = '';
-}
-
-function drawEditorCanvas() {
-  if (!edImg) return;
-  const cvs = document.getElementById('editorCanvas');
-  const stage = document.getElementById('editorStage');
-  const rot90 = edRot % 180 !== 0;
-  const iw = rot90 ? edImg.height : edImg.width;
-  const ih = rot90 ? edImg.width : edImg.height;
-  const scale = Math.min((stage.clientWidth - 20) / iw, (stage.clientHeight - 20) / ih, 1);
-  cvs.width = Math.round(iw * scale); cvs.height = Math.round(ih * scale);
-  const ctx = cvs.getContext('2d');
-  ctx.save();
-  const fMap = { none: 'none', cel: 'contrast(1.15) saturate(1.25)', sunset: 'sepia(0.25) saturate(1.3) hue-rotate(-10deg)', violet: 'hue-rotate(15deg) saturate(1.15) contrast(1.08)' };
-  ctx.filter = fMap[edFilter] || 'none';
-  ctx.translate(cvs.width / 2, cvs.height / 2);
-  ctx.rotate(edRot * Math.PI / 180);
-  ctx.drawImage(edImg, -edImg.width * scale / 2, -edImg.height * scale / 2, edImg.width * scale, edImg.height * scale);
-  ctx.restore();
-}
-
-function initCropBox() {
-  const cvs = document.getElementById('editorCanvas');
-  const box = document.getElementById('cropBox');
-  const rect = cvs.getBoundingClientRect();
-  const stageRect = document.getElementById('editorStage').getBoundingClientRect();
-  const ox = rect.left - stageRect.left, oy = rect.top - stageRect.top;
-  const size = Math.min(cvs.width, cvs.height) * 0.75;
-  cropRect = { x: ox + (cvs.width - size) / 2, y: oy + (cvs.height - size) / 2, w: size, h: edRatio ? size / edRatio : size };
-  box.style.display = 'block';
-  updateCropBoxDOM();
-}
-
-function updateCropBoxDOM() {
-  const box = document.getElementById('cropBox');
-  box.style.left = cropRect.x + 'px'; box.style.top = cropRect.y + 'px';
-  box.style.width = cropRect.w + 'px'; box.style.height = cropRect.h + 'px';
-}
-
-function setCropRatio(r) {
-  edRatio = r;
-  if (r && edImg) { cropRect.h = cropRect.w / r; updateCropBoxDOM(); }
-}
-function rotateEditorImg() { edRot = (edRot + 90) % 360; drawEditorCanvas(); }
-function setEditorFilter(f, el) {
-  edFilter = f;
-  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
-  drawEditorCanvas();
-}
-
-(function bindCropEvents() {
-  const box = document.getElementById('cropBox');
-  const handle = document.getElementById('cropHandle');
-  box.onmousedown = e => {
-    if (e.target === handle) return;
-    const sx = e.clientX - cropRect.x, sy = e.clientY - cropRect.y;
-    const mv = m => { cropRect.x = m.clientX - sx; cropRect.y = m.clientY - sy; updateCropBoxDOM(); };
-    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
-    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
-  };
-  handle.onmousedown = e => {
-    e.stopPropagation();
-    const sx = e.clientX, sy = e.clientY, sw = cropRect.w, sh = cropRect.h;
-    const mv = m => {
-      cropRect.w = Math.max(40, sw + (m.clientX - sx));
-      cropRect.h = edRatio ? cropRect.w / edRatio : Math.max(40, sh + (m.clientY - sy));
-      updateCropBoxDOM();
-    };
-    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
-    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
-  };
-})();
-
-function saveCroppedImage() {
-  if (!edImg || !editorTarget) return closeImageEditor();
-  const cvs = document.getElementById('editorCanvas');
-  const cRect = cvs.getBoundingClientRect();
-  const sRect = document.getElementById('editorStage').getBoundingClientRect();
-
-  // 1. 计算裁剪框在预览图上的精确百分比比例
-  const sx = Math.max(0, cropRect.x - (cRect.left - sRect.left));
-  const sy = Math.max(0, cropRect.y - (cRect.top - sRect.top));
-  const sw = Math.min(cropRect.w, cRect.width - sx);
-  const sh = Math.min(cropRect.h, cRect.height - sy);
-
-  const rx = sx / cRect.width;
-  const ry = sy / cRect.height;
-  const rw = sw / cRect.width;
-  const rh = sh / cRect.height;
-
-  // 2. 直接映射回原始未压缩大图 edImg 的真实物理像素！
-  const natX = rx * edImg.naturalWidth;
-  const natY = ry * edImg.naturalHeight;
-  const natW = rw * edImg.naturalWidth;
-  const natH = rh * edImg.naturalHeight;
-
-  // 3. 按选定画质输出（默认 4K = 3840px，不强行拉伸小图，完美保留原画锐度）
-  const maxW = window.__edMaxWidth || 3840;
-  const scale = natW > maxW ? (maxW / natW) : 1;
-
-  const out = document.createElement('canvas');
-  out.width = Math.max(1, Math.round(natW * scale));
-  out.height = Math.max(1, Math.round(natH * scale));
-
-  const ctx = out.getContext('2d');
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  // 继承当前选中的赛璐璐/胶片滤镜效果
-  ctx.filter = getComputedStyle(cvs).filter || cvs.style.filter || 'none';
-  ctx.drawImage(edImg, natX, natY, natW, natH, 0, 0, out.width, out.height);
-
-  // 导出 0.95 超高画质大图
-  const dataUrl = out.toDataURL('image/jpeg', 0.95);
-
-  // 4. 精准写入当前角色数据并刷新页面
-  const c = getChar(editorTarget.charId);
-  if (editorTarget.type === 'portrait') c.portrait = dataUrl;
-  if (editorTarget.type === 'avatar') c.avatar = dataUrl;
-  if (editorTarget.type === 'banner') c.banner = dataUrl;
-  if (editorTarget.type === 'album') c.album[editorTarget.slotIdx] = dataUrl;
-
-  saveState(); closeImageEditor(); renderHall(); renderChatHeader(); renderMessages();
-  if (document.getElementById('overlay-sns').classList.contains('open')) renderSNS();
-}
-
-window.addEventListener('DOMContentLoaded', initApp);
-/* ================= ✨ 3:1 SNS封面比例按钮 & 2K/4K画质切换UI ================= */
-window.addEventListener('DOMContentLoaded', () => {
-  window.__edMaxWidth = 3840; // 默认拉满 4K 超清原画
-
-  // 1. 添加「3:1 SNS封面」专属比例按钮
-  const btnWrap = document.querySelector('#imageEditorModal .btn-group-wrap');
-  if (btnWrap) {
-    const coverBtn = document.createElement('button');
-    coverBtn.type = 'button';
-    coverBtn.className = 'btn btn-orange btn-sm';
-    coverBtn.textContent = '🖼️ 3:1 SNS封面';
-    coverBtn.onclick = () => {
-      if (typeof setCropRatio === 'function') setCropRatio(3 / 1);
-    };
-    btnWrap.insertBefore(coverBtn, btnWrap.children[3] || null);
-  }
-
-  // 2. 添加「2K 高清 / 4K 超清原画」画质档位开关
-  const filterPills = document.querySelector('#imageEditorModal .filter-pills');
-  if (filterPills) {
-    const qualityBar = document.createElement('div');
-    qualityBar.style.cssText = 'display:flex; align-items:center; gap:6px; font-size:12px; margin-top:6px; flex-wrap:wrap;';
-    qualityBar.innerHTML = `
-      <span style="font-weight:800; color:var(--text-sub);">💎 导出画质：</span>
-      <button type="button" class="filter-pill" id="qBtn2K">2K 高清 (2048px)</button>
-      <button type="button" class="filter-pill active" id="qBtn4K">4K 超清原画 (3840px)</button>
-    `;
-    filterPills.after(qualityBar);
-
-    const q2k = document.getElementById('qBtn2K');
-    const q4k = document.getElementById('qBtn4K');
-    q2k.onclick = () => {
-      window.__edMaxWidth = 2048;
-      q2k.classList.add('active'); q4k.classList.remove('active');
-    };
-    q4k.onclick = () => {
-      window.__edMaxWidth = 3840;
-      q4k.classList.add('active'); q2k.classList.remove('active');
-    };
-  }
-});
-/* ================= 🫧 折叠式低饱和背景换肤小圆点 & 🏷️ 贴纸库永久保存 ================= */
-window.addEventListener('DOMContentLoaded', () => {
-  // 1. 低饱和背景换肤小圆点 + 颜文字气泡
-  const bgThemes = [
-    { id: 'orange', name: '奶油杏子橙(默认)', dot: '#e89b6c' },
-    { id: 'purple', name: '雾霾薰衣紫(默认)', dot: '#a88ec9' },
-    { id: 'sakura', name: '樱花信纸粉',       dot: '#df9aa8' },
-    { id: 'soda',   name: '晴空汽水蓝',       dot: '#87b5cf' },
-    { id: 'matcha', name: '抹茶豆乳绿',       dot: '#93b089' },
-    { id: 'night',  name: '暗夜胶片黑',       dot: '#3a3445' }
-  ];
-
-  const kaomojis = [
-    '(｡･ω･｡)ﾉ♡ 换个底色？',
-    '(っ´ω`c) 适配推角~',
-    '✨ 戳我调色',
-    '(๑•̀ㅂ•́)و✧ 氛围感!',
-    '(´,,•ω•,,)♡'
-  ];
-
-  const savedTheme = localStorage.getItem('cyber_scrapbook_theme') || 'orange';
-  document.documentElement.setAttribute('data-cyber-theme', savedTheme);
-
-  const oldWidget = document.querySelector('.cyber-dot-widget');
-  if (oldWidget) oldWidget.remove();
-
-  const widget = document.createElement('div');
-  widget.className = 'cyber-dot-widget';
-
-  const bubble = document.createElement('div');
-  bubble.className = 'cyber-kaomoji-bubble';
-  bubble.textContent = kaomojis[0];
-
-  const mainDot = document.createElement('button');
-  mainDot.type = 'button';
-  mainDot.className = 'cyber-main-dot';
-  mainDot.title = '点击展开背景色盘';
-
-  const drawer = document.createElement('div');
-  drawer.className = 'cyber-palette-drawer';
-
-  bgThemes.forEach(t => {
-    const sw = document.createElement('button');
-    sw.type = 'button';
-    sw.className = 'cyber-swatch' + (t.id === savedTheme ? ' active' : '');
-    sw.style.background = t.dot;
-    sw.title = t.name;
-    sw.onclick = (e) => {
-      e.stopPropagation();
-      document.documentElement.setAttribute('data-cyber-theme', t.id);
-      localStorage.setItem('cyber_scrapbook_theme', t.id);
-      drawer.querySelectorAll('.cyber-swatch').forEach(s => s.classList.remove('active'));
-      sw.classList.add('active');
-      bubble.textContent = `已切至 ${t.name.replace('(默认)', '')} ♪`;
-    };
-    drawer.appendChild(sw);
-  });
-
-  mainDot.onclick = (e) => {
-    e.stopPropagation();
-    const isOpen = widget.classList.toggle('open');
-    if (isOpen) {
-      bubble.textContent = kaomojis[Math.floor(Math.random() * kaomojis.length)];
-    }
-  };
-
-  document.addEventListener('click', () => widget.classList.remove('open'));
-
-  widget.appendChild(bubble);
-  widget.appendChild(mainDot);
-  widget.appendChild(drawer);
-  document.body.appendChild(widget);
-
-    // 2. 贴纸库永久保存管理器（每个角色独立保存版！）
-  function getCurrentStickerKey() {
-    // 优先尝试读取全局角色ID，读不到就自动抓取SNS界面上显示的角色名字
-    let charId = window.currentCharId || window.currentCharacterId || window.activeCharId;
-    if (!charId) {
-      const nameEl = document.querySelector('#overlay-sns .sns-name, #overlay-sns .profile-name, #overlay-sns h2, #overlay-sns h3');
-      charId = nameEl ? nameEl.textContent.trim() : 'default';
-    }
-    return 'cyber_saved_stickers_v1_' + encodeURIComponent(charId || 'default');
-  }
-
-  window.CyberStickerVault = {
-    getAll() {
-      try { return JSON.parse(localStorage.getItem(getCurrentStickerKey()) || '[]'); }
-      catch { return []; }
-    },
-    save(dataUrl) {
-      const key = getCurrentStickerKey();
-      const list = this.getAll();
-      if (!list.includes(dataUrl)) {
-        list.unshift(dataUrl);
-        try {
-          localStorage.setItem(key, JSON.stringify(list.slice(0, 40)));
-        } catch (e) {
-          alert('贴纸库空间满啦，可以删掉几张不常用的贴纸哦～');
-        }
-      }
-      this.renderAllVaults();
-    },
-    remove(idx) {
-      const list = this.getAll();
-      list.splice(idx, 1);
-      localStorage.setItem(getCurrentStickerKey(), JSON.stringify(list));
-      this.renderAllVaults();
-    },
-    renderAllVaults() {
-      const list = this.getAll();
-      document.querySelectorAll('.cyber-sticker-grid').forEach(grid => {
-        grid.innerHTML = list.length ? '' : '<span style="font-size:12px;color:#999;grid-column:1/-1;">当前角色还没有贴纸，上传后会自动保存在Ta的专属库里哦～</span>';
-        list.forEach((src, i) => {
-          const item = document.createElement('div');
-          item.className = 'cyber-sticker-item';
-          item.innerHTML = `<img src="${src}" alt="sticker"><span class="cyber-sticker-del" title="删除">×</span>`;
-          item.querySelector('img').onclick = () => {
-            window.dispatchEvent(new CustomEvent('cyber-sticker-picked', { detail: { src } }));
-            if (typeof window.onPickSavedSticker === 'function') window.onPickSavedSticker(src);
-          };
-          item.querySelector('.cyber-sticker-del').onclick = (e) => {
-            e.stopPropagation();
-            this.remove(i);
-          };
-          grid.appendChild(item);
-        });
-      });
-    }
-  };
-  window.CyberStickerVault.renderAllVaults();
-
-  // 监听 SNS 界面打开或切换角色，自动刷新对应角色的贴纸库
-  const snsOverlay = document.getElementById('overlay-sns');
-  if (snsOverlay) {
-    new MutationObserver(() => {
-      window.CyberStickerVault.renderAllVaults();
-    }).observe(snsOverlay, { attributes: true, attributeFilter: ['style', 'class'] });
-  }
-
-});
-/* ================= 🍊 新增橘子瓣贴纸 + 角色 SNS 贴纸真正独立隔离补丁 ================= */
-(function () {
-  // 1. 往预设贴纸库加入【橘子瓣】
-  if (typeof PRESET_STICKERS !== 'undefined' && !PRESET_STICKERS.some(s => s.id === 'orange_slice')) {
-    PRESET_STICKERS.push({
-      id: 'orange_slice',
-      name: '橘子瓣',
-      render: () => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-        <g class="sticker-white-diecut">
-          <path d="M14 42 C18 76, 82 76, 86 42 Z" fill="#F2945B" stroke="#C96A32" stroke-width="2.5" stroke-linejoin="round"/>
-          <path d="M19 42 C23 69, 77 69, 81 42 Z" fill="#FFF6EB"/>
-          <path d="M24 44 L47 44 L34 60 C28 56, 25 50, 24 44 Z" fill="#FFA959"/>
-          <path d="M50 44 L50 63 C44 63, 39 62, 36 60 Z" fill="#FF9843"/>
-          <path d="M53 44 L64 60 C60 62, 55 63, 52 63 Z" fill="#FFA959"/>
-          <path d="M55 44 L76 44 C75 50, 72 56, 66 60 Z" fill="#FF9843"/>
-          <ellipse cx="35" cy="50" rx="3" ry="1.5" transform="rotate(-20 35 50)" fill="#FFF3E0" opacity="0.85"/>
-          <ellipse cx="63" cy="51" rx="3" ry="1.5" transform="rotate(20 63 51)" fill="#FFF3E0" opacity="0.85"/>
-          <circle cx="50" cy="53" r="1.8" fill="#FFF3E0" opacity="0.85"/>
-        </g>
-      </svg>`
-    });
-  }
-
-  // 2. 按当前查看的角色 ID 隔离 SNS 贴纸仓库
-  function getSnsRoleBucketKey() {
-    const cid = (typeof state !== 'undefined' && (state.viewingCharId || state.currentCharId)) || 'default';
-    return 'sns_' + cid;
-  }
-
-  window.getActiveStickerPage = function () {
-    const snsEl = document.getElementById('overlay-sns');
-    const hallEl = document.getElementById('overlay-hall');
-    if (snsEl && snsEl.classList.contains('open')) return getSnsRoleBucketKey();
-    if (hallEl && hallEl.classList.contains('open')) return 'hall';
-    return 'chat';
-  };
-
-  window.addPresetSticker = function (presetId) {
-    const page = window.getActiveStickerPage();
-    if (!state.stickers[page]) state.stickers[page] = [];
-    const item = {
-      id: 'stk_' + Date.now(), type: 'preset', presetId,
-      x: 120 + Math.random() * 120, y: 120 + Math.random() * 120,
-      size: 86, rotate: Math.round((Math.random() - 0.5) * 20), flip: false,
-      bg: '#FBE6DA', border: '#E5956C', text: '今日心动✦'
-    };
-    state.stickers[page].push(item);
-    saveState();
-    window.renderAllStickers();
-    selectSticker(page, item.id);
-  };
-
-  window.handleCustomStickerUpload = function (e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 480;
-        let w = img.width, h = img.height;
-        if (w > maxDim || h > maxDim) {
-          const ratio = Math.min(maxDim / w, maxDim / h);
-          w = Math.round(w * ratio); h = Math.round(h * ratio);
-        }
-        const cvs = document.createElement('canvas');
-        cvs.width = w; cvs.height = h;
-        cvs.getContext('2d').drawImage(img, 0, 0, w, h);
-        const dataUrl = cvs.toDataURL('image/png');
-        const page = window.getActiveStickerPage();
-        if (!state.stickers[page]) state.stickers[page] = [];
-        const item = { id: 'stk_' + Date.now(), type: 'image', src: dataUrl, x: 140, y: 140, size: 100, rotate: 0, flip: false };
-        state.stickers[page].push(item);
-        saveState();
-        window.renderAllStickers();
-        selectSticker(page, item.id);
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
+      const json = JSON.parse(ev.target.result);
+      const rawEntries = Array.isArray(json) ? json : (json.entries || json.lorebook || []);
+      const normalized = normalizeStLoreEntries(rawEntries);
+      if (!normalized.length) return alert('没有在 JSON 里找到有效的世界书词条哦~');
+      const list = getActiveWbList();
+      list.unshift(...normalized);
+      saveState(); renderWorldbook();
+      alert(`✨ 成功导入 ${normalized.length} 条世界书词条！`);
+    } catch { alert('世界书 JSON 格式不太对哦~'); }
     e.target.value = '';
   };
+  r.readAsText(file);
+}
 
-  window.renderAllStickers = function () {
-    const snsKey = getSnsRoleBucketKey();
-    const targets = [
-      { canvasId: 'canvas-chat', key: 'chat' },
-      { canvasId: 'canvas-hall', key: 'hall' },
-      { canvasId: 'canvas-sns',  key: snsKey }
-    ];
+/* ================= 7. 手账贴纸工坊 ================= */
+function getActiveStickerLayer() {
+  if (document.getElementById('overlay-hall')?.classList.contains('open')) return 'hall';
+  if (document.getElementById('overlay-sns')?.classList.contains('open')) return 'sns';
+  if (document.getElementById('overlay-worldbook')?.classList.contains('open')) return 'worldbook';
+  return 'chat';
+}
+function toggleStickerDrawer() {
+  const d = document.getElementById('stickerDrawer'), open = d?.classList.toggle('open');
+  document.getElementById('navBtnStickers')?.classList.toggle('active-pill', open);
+}
+function renderStickerDrawer() {
+  const grid = document.getElementById('presetStickerGrid'); if (!grid) return;
+  const presetHtml = PRESET_STICKERS.map(st => `<button class="sticker-preset-btn" onclick="addSticker('preset','${st.id}')"><div style="width:46px;height:46px;">${st.render()}</div><span>${st.name}</span></button>`).join('');
+  const customHtml = (state.customStickers || []).map((url, i) => `<button class="sticker-preset-btn" onclick="addSticker('custom',${i})"><img src="${url}" style="width:46px;height:46px;object-fit:contain;"><span>自定义#${i + 1}</span></button>`).join('');
+  grid.innerHTML = presetHtml + customHtml;
+}
+function addSticker(kind, ref) {
+  const layer = getActiveStickerLayer(), id = 'stk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  state.stickers[layer] = state.stickers[layer] || [];
+  const item = { id, kind, ref, x: 42 + Math.random() * 16, y: 38 + Math.random() * 16, size: 84, rotate: Math.round((Math.random() - 0.5) * 16), flipX: false, bg: '#FBE6DA', border: '#E5956C', text: '今日心动✦' };
+  state.stickers[layer].push(item); selectedStickerId = id;
+  saveState(); renderStickersFor(layer); syncStickerControls(item);
+}
+function renderStickersFor(layer) {
+  const box = document.getElementById(`canvas-${layer}`); if (!box) return;
+  box.innerHTML = (state.stickers[layer] || []).map(st => {
+    const inner = st.kind === 'custom' ? `<img src="${state.customStickers[st.ref] || ''}" class="sticker-white-diecut" draggable="false">` : (PRESET_STICKERS.find(p => p.id === st.ref) || PRESET_STICKERS[0]).render(st.bg, st.border, st.text);
+    const sel = st.id === selectedStickerId ? 'selected' : '', tf = `translate(-50%,-50%) rotate(${st.rotate}deg) scaleX(${st.flipX ? -1 : 1})`;
+    return `<div class="sticker-item ${sel}" data-id="${st.id}" data-layer="${layer}" style="left:${st.x}%;top:${st.y}%;width:${st.size || 84}px;height:${st.size || 84}px;transform:${tf};">${inner}</div>`;
+  }).join('');
+}
+function findSelectedSticker() {
+  for (const layer of ['chat', 'hall', 'sns', 'worldbook']) { const item = (state.stickers[layer] || []).find(s => s.id === selectedStickerId); if (item) return { layer, item }; }
+  return null;
+}
+function syncStickerControls(item) {
+  const panel = document.getElementById('stickerControls'); if (!panel) return;
+  panel.classList.toggle('show', !!item); if (!item) return;
+  document.getElementById('stickerScaleRange').value = item.size || 84;
+  document.getElementById('stickerRotateRange').value = item.rotate || 0;
+  const def = item.kind === 'preset' ? PRESET_STICKERS.find(p => p.id === item.ref) : null;
+  document.getElementById('stickerColorPickerWrap').style.display = def?.hasColor ? 'flex' : 'none';
+  document.getElementById('btnEditBubbleText').style.display = def?.hasText ? 'inline-flex' : 'none';
+}
+function updateSelectedSticker() { const f = findSelectedSticker(); if (!f) return; f.item.size = Number(document.getElementById('stickerScaleRange')?.value || 84); f.item.rotate = Number(document.getElementById('stickerRotateRange')?.value || 0); saveState(); renderStickersFor(f.layer); }
+function duplicateSelectedSticker() { const f = findSelectedSticker(); if (!f) return; const copy = { ...structuredClone(f.item), id: 'stk_' + Date.now(), x: Math.min(92, f.item.x + 5), y: Math.min(92, f.item.y + 5) }; state.stickers[f.layer].push(copy); selectedStickerId = copy.id; saveState(); renderStickersFor(f.layer); syncStickerControls(copy); }
+function flipSelectedSticker() { const f = findSelectedSticker(); if (!f) return; f.item.flipX = !f.item.flipX; saveState(); renderStickersFor(f.layer); }
+function changeStickerColor(bg, border) { const f = findSelectedSticker(); if (!f) return; f.item.bg = bg; f.item.border = border; saveState(); renderStickersFor(f.layer); }
+function editBubbleText() { const f = findSelectedSticker(); if (!f) return; const t = prompt('✏️ 输入气泡文字：', f.item.text || '今日心动✦'); if (t !== null) { f.item.text = t; saveState(); renderStickersFor(f.layer); } }
+function deleteSelectedSticker() { const f = findSelectedSticker(); if (!f) return; state.stickers[f.layer] = state.stickers[f.layer].filter(s => s.id !== f.item.id); deselectSticker(); saveState(); renderStickersFor(f.layer); }
+function deselectSticker() { selectedStickerId = null; syncStickerControls(null); ['chat', 'hall', 'sns', 'worldbook'].forEach(renderStickersFor); }
+function handleCustomStickerUpload(e) {
+  const file = e.target?.files?.[0]; if (!file) return;
+  const r = new FileReader(); r.onload = ev => { state.customStickers = state.customStickers || []; state.customStickers.push(ev.target.result); saveState(); renderStickerDrawer(); };
+  r.readAsDataURL(file);
+}
+function initStickerGlobalEvents() {
+  let dragInfo = null;
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.sticker-item');
+    if (!el) { if (!e.target.closest('#stickerDrawer') && !e.target.closest('#stickerControls') && selectedStickerId) deselectSticker(); return; }
+    e.preventDefault(); e.stopPropagation();
+    const { id, layer } = el.dataset; selectedStickerId = id;
+    const item = (state.stickers[layer] || []).find(s => s.id === id); if (!item) return;
+    document.querySelectorAll('.sticker-item.selected').forEach(n => n.classList.remove('selected'));
+    el.classList.add('selected'); syncStickerControls(item);
+    try { el.setPointerCapture(e.pointerId); } catch {}
+    dragInfo = { el, layer, item, parent: el.parentElement.getBoundingClientRect(), startX: e.clientX, startY: e.clientY, origX: item.x, origY: item.y };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!dragInfo) return;
+    e.preventDefault();
+    dragInfo.item.x = Math.max(0, Math.min(100, dragInfo.origX + ((e.clientX - dragInfo.startX) / dragInfo.parent.width) * 100));
+    dragInfo.item.y = Math.max(0, Math.min(100, dragInfo.origY + ((e.clientY - dragInfo.startY) / dragInfo.parent.height) * 100));
+    dragInfo.el.style.left = dragInfo.item.x + '%'; dragInfo.el.style.top = dragInfo.item.y + '%';
+  });
+  const endDrag = () => { if (dragInfo) { dragInfo = null; saveState(); } };
+  document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
+}
 
-    targets.forEach(({ canvasId, key }) => {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas) return;
-      canvas.innerHTML = '';
-      (state.stickers[key] || []).forEach(stk => {
-        const el = document.createElement('div');
-        el.className = 'sticker-item' + (selectedSticker && selectedSticker.id === stk.id ? ' selected' : '');
-        el.style.left = stk.x + 'px';
-        el.style.top = stk.y + 'px';
-        el.style.width = stk.size + 'px';
-        el.style.height = stk.size + 'px';
-        el.style.transform = `rotate(${stk.rotate}deg) scaleX(${stk.flip ? -1 : 1})`;
+/* ================= 8. 拍立得可视化框选裁剪器 ================= */
+let edCtx = { target: '', charId: '', index: 0, img: null, rotate: 0, filter: 'none', maxDim: 3840, ratio: 0, box: { x: 40, y: 20, w: 200, h: 200 } };
 
-        if (stk.type === 'image') {
-          el.innerHTML = `<img src="${stk.src}" class="sticker-white-diecut">`;
-        } else {
-          const preset = PRESET_STICKERS.find(p => p.id === stk.presetId) || PRESET_STICKERS[0];
-          el.innerHTML = preset.render(stk.bg, stk.border, stk.text);
-        }
-
-        el.onmousedown = ev => startDragSticker(ev, key, stk.id);
-        canvas.appendChild(el);
-      });
-    });
-  };
-
-  // 切换角色打开 SNS 时，立刻刷新成该角色的专属贴纸
-  const origRenderSNS = window.renderSNS;
-  if (typeof origRenderSNS === 'function') {
-    window.renderSNS = function () {
-      origRenderSNS.apply(this, arguments);
-      window.renderAllStickers();
-    };
-  }
-
-  // 刷新贴纸面板，让【橘子瓣】立刻出现
-  if (typeof renderPresetStickerGrid === 'function') {
-    renderPresetStickerGrid();
-  }
-})();
-/* ================= 🎀 SNS自定义背景图(含透明度) & 气泡颜色设置外挂（精准无死循环版） ================= */
-(function () {
-  function initSnsBgAndBubbleCustomizer() {
-    const STORAGE_KEY = 'cyber_sns_visual_customizer_v1';
-
-    const defaultCfg = {
-      bgDataUrl: '',
-      bgOpacity: 0.35,
-      bubbleOtherBg: '#EAE3F8',
-      bubbleMeBg: '#FBE6DA'
-    };
-
-    function loadCfg() {
-      try {
-        return Object.assign({}, defaultCfg, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
-      } catch (e) {
-        return Object.assign({}, defaultCfg);
-      }
+function openImageEditor(target, charId = '', index = 0) {
+  edCtx.target = target; edCtx.charId = charId || state.editingCharId || state.currentCharId; edCtx.index = index;
+  edCtx.ratio = target === 'avatar' || target === 'userAvatar' ? 1 : target === 'banner' ? 3 : target === 'portrait' ? 0.75 : 0;
+  edCtx.rotate = 0; edCtx.img = null;
+  document.getElementById('editorEmptyTip').style.display = 'block';
+  document.getElementById('cropBox').style.display = 'none';
+  const c = document.getElementById('editorCanvas'); if (c) { c.width = 0; c.height = 0; }
+  document.getElementById('imageEditorModal')?.classList.add('open');
+}
+function closeImageEditor() { document.getElementById('imageEditorModal')?.classList.remove('open'); }
+function loadImageToEditor(e) {
+  const file = e.target?.files?.[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => { const img = new Image(); img.onload = () => { edCtx.img = img; edCtx.rotate = 0; document.getElementById('editorEmptyTip').style.display = 'none'; drawEditorCanvas(); initCropBoxPosition(); }; img.src = ev.target.result; };
+  r.readAsDataURL(file);
+}
+function getFilterCss(f) { return f === 'cel' ? 'contrast(1.12) saturate(1.2)' : f === 'sunset' ? 'sepia(0.28) saturate(1.25) hue-rotate(-8deg)' : f === 'violet' ? 'saturate(1.15) hue-rotate(12deg) contrast(1.06)' : 'none'; }
+function drawEditorCanvas() {
+  const c = document.getElementById('editorCanvas'), stage = document.getElementById('editorStage');
+  if (!c || !stage || !edCtx.img) return;
+  const img = edCtx.img, rot = edCtx.rotate % 360;
+  const sw = (rot === 90 || rot === 270) ? img.height : img.width, sh = (rot === 90 || rot === 270) ? img.width : img.height;
+  const scale = Math.min((stage.clientWidth - 16) / sw, (stage.clientHeight - 16) / sh, 1);
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext('2d'); ctx.filter = getFilterCss(edCtx.filter); ctx.save();
+  ctx.translate(c.width / 2, c.height / 2); ctx.rotate((rot * Math.PI) / 180);
+  ctx.drawImage(img, -img.width * scale / 2, -img.height * scale / 2, img.width * scale, img.height * scale);
+  ctx.restore();
+}
+function initCropBoxPosition() {
+  const c = document.getElementById('editorCanvas'), box = document.getElementById('cropBox');
+  if (!c || !box || !c.width) return;
+  let w = c.width * 0.8, h = edCtx.ratio ? w / edCtx.ratio : c.height * 0.8;
+  if (h > c.height * 0.85) { h = c.height * 0.85; if (edCtx.ratio) w = h * edCtx.ratio; }
+  edCtx.box = { x: c.offsetLeft + (c.width - w) / 2, y: c.offsetTop + (c.height - h) / 2, w, h };
+  syncCropBoxDom(); box.style.display = 'block';
+}
+function syncCropBoxDom() {
+  const box = document.getElementById('cropBox'); if (!box) return;
+  box.style.left = edCtx.box.x + 'px'; box.style.top = edCtx.box.y + 'px'; box.style.width = edCtx.box.w + 'px'; box.style.height = edCtx.box.h + 'px';
+}
+function setCropRatio(r) { edCtx.ratio = r; initCropBoxPosition(); }
+function rotateEditorImg() { edCtx.rotate = (edCtx.rotate + 90) % 360; drawEditorCanvas(); initCropBoxPosition(); }
+function setEditorFilter(f, btn) { edCtx.filter = f; btn?.parentElement?.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active')); btn?.classList.add('active'); drawEditorCanvas(); }
+function setEditorQuality(dim, btn) { edCtx.maxDim = dim; btn?.parentElement?.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active')); btn?.classList.add('active'); }
+function initCropperEvents() {
+  const box = document.getElementById('cropBox'), handle = document.getElementById('cropHandle');
+  if (!box || !handle) return;
+  let mode = '', sx = 0, sy = 0, orig = null;
+  box.addEventListener('pointerdown', e => { mode = e.target === handle ? 'resize' : 'move'; sx = e.clientX; sy = e.clientY; orig = { ...edCtx.box }; e.stopPropagation(); });
+  window.addEventListener('pointermove', e => {
+    if (!mode || !orig) return;
+    const c = document.getElementById('editorCanvas'), minX = c.offsetLeft, minY = c.offsetTop, maxX = minX + c.width, maxY = minY + c.height;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (mode === 'move') {
+      edCtx.box.x = Math.max(minX, Math.min(maxX - orig.w, orig.x + dx));
+      edCtx.box.y = Math.max(minY, Math.min(maxY - orig.h, orig.y + dy));
+    } else {
+      let nw = Math.max(40, Math.min(maxX - orig.x, orig.w + dx));
+      let nh = edCtx.ratio ? nw / edCtx.ratio : Math.max(40, Math.min(maxY - orig.y, orig.h + dy));
+      if (orig.y + nh > maxY) { nh = maxY - orig.y; if (edCtx.ratio) nw = nh * edCtx.ratio; }
+      edCtx.box.w = nw; edCtx.box.h = nh;
     }
-
-    function saveCfg(cfg) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-      } catch (e) {
-        alert('图片太大啦，浏览器本地存不下，换一张小一点的图片试试哦～');
-      }
-    }
-
-    // 只更新 CSS 变量和背景图样式，绝不反复增删 DOM
-    function applyCfg(cfg) {
-      const root = document.documentElement;
-      root.style.setProperty('--sns-custom-bg-opacity', String(cfg.bgOpacity));
-      root.style.setProperty('--bubble-other-bg', cfg.bubbleOtherBg);
-      root.style.setProperty('--bubble-me-bg', cfg.bubbleMeBg);
-
-      const snsOverlay = document.getElementById('overlay-sns');
-      if (!snsOverlay) return;
-
-      let bgLayer = document.getElementById('cyber-sns-custom-bg-layer');
-      if (!bgLayer) {
-        bgLayer = document.createElement('div');
-        bgLayer.id = 'cyber-sns-custom-bg-layer';
-        snsOverlay.prepend(bgLayer);
-      }
-      bgLayer.style.backgroundImage = cfg.bgDataUrl ? `url("${cfg.bgDataUrl}")` : 'none';
-    }
-
-    // 自动压缩上传的背景图
-    function compressImageFile(file, callback) {
-      const reader = new FileReader();
-      reader.onload = function (ev) {
-        const img = new Image();
-        img.onload = function () {
-          const maxW = 1280;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxW) {
-            h = Math.round((h * maxW) / w);
-            w = maxW;
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          callback(canvas.toDataURL('image/jpeg', 0.82));
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    // 精准注入到设置抽屉的 #tuner-params 底部
-    function injectSettingsPanel() {
-      const tunerParams = document.getElementById('tuner-params');
-      if (!tunerParams || document.getElementById('cyber-visual-customizer-panel')) return;
-
-      const cfg = loadCfg();
-      const box = document.createElement('div');
-      box.id = 'cyber-visual-customizer-panel';
-      box.className = 'cyber-setting-addon-card';
-      box.innerHTML = `
-        <div class="cyber-setting-addon-title">✨ SNS 背景与气泡个性化</div>
-
-        <div class="cyber-setting-row">
-          <span>🖼️ SNS 自定义背景图</span>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <label class="cyber-mini-btn">
-              上传图片
-              <input id="cyber-sns-bg-file" type="file" accept="image/*" style="display:none;" />
-            </label>
-            <button type="button" id="cyber-sns-bg-clear" class="cyber-mini-btn">清除</button>
-          </div>
-        </div>
-
-        <div class="cyber-setting-row">
-          <span>🌫️ 背景透明度：<b id="cyber-sns-bg-op-val">${Math.round(cfg.bgOpacity * 100)}%</b></span>
-          <input id="cyber-sns-bg-op" type="range" min="0.05" max="1" step="0.05" value="${cfg.bgOpacity}" style="width:120px;" />
-        </div>
-
-        <div class="cyber-setting-row">
-          <span>💬 对方气泡颜色</span>
-          <input id="cyber-bubble-other-color" type="color" value="${cfg.bubbleOtherBg}" style="width:40px;height:24px;border:none;background:none;cursor:pointer;" />
-        </div>
-
-        <div class="cyber-setting-row">
-          <span>🩷 我的气泡颜色</span>
-          <input id="cyber-bubble-me-color" type="color" value="${cfg.bubbleMeBg}" style="width:40px;height:24px;border:none;background:none;cursor:pointer;" />
-        </div>
-      `;
-
-      tunerParams.appendChild(box);
-
-      box.querySelector('#cyber-sns-bg-file').addEventListener('change', function (e) {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        compressImageFile(file, function (dataUrl) {
-          const latest = loadCfg();
-          latest.bgDataUrl = dataUrl;
-          saveCfg(latest);
-          applyCfg(latest);
-        });
-      });
-
-      box.querySelector('#cyber-sns-bg-clear').addEventListener('click', function () {
-        const latest = loadCfg();
-        latest.bgDataUrl = '';
-        saveCfg(latest);
-        applyCfg(latest);
-      });
-
-      box.querySelector('#cyber-sns-bg-op').addEventListener('input', function (e) {
-        const val = parseFloat(e.target.value);
-        box.querySelector('#cyber-sns-bg-op-val').textContent = Math.round(val * 100) + '%';
-        const latest = loadCfg();
-        latest.bgOpacity = val;
-        saveCfg(latest);
-        applyCfg(latest);
-      });
-
-      box.querySelector('#cyber-bubble-other-color').addEventListener('input', function (e) {
-        const latest = loadCfg();
-        latest.bubbleOtherBg = e.target.value;
-        saveCfg(latest);
-        applyCfg(latest);
-      });
-
-      box.querySelector('#cyber-bubble-me-color').addEventListener('input', function (e) {
-        const latest = loadCfg();
-        latest.bubbleMeBg = e.target.value;
-        saveCfg(latest);
-        applyCfg(latest);
-      });
-    }
-
-    // 初始化应用一次
-    applyCfg(loadCfg());
-    injectSettingsPanel();
-
-    // 只监听 #tuner-params（切换预设重绘时补回面板），绝不监听 body，彻底杜绝死循环！
-    const tunerParams = document.getElementById('tuner-params');
-    if (tunerParams) {
-      new MutationObserver(function () {
-        if (!document.getElementById('cyber-visual-customizer-panel')) {
-          injectSettingsPanel();
-        }
-      }).observe(tunerParams, { childList: true });
-    }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initSnsBgAndBubbleCustomizer);
+    syncCropBoxDom();
+  });
+  window.addEventListener('pointerup', () => { mode = ''; });
+}
+function saveCroppedImage() {
+  const c = document.getElementById('editorCanvas');
+  if (!edCtx.img || !c || !c.width) return closeImageEditor();
+  const img = edCtx.img, rot = edCtx.rotate % 360;
+  const sw = (rot === 90 || rot === 270) ? img.height : img.width, sh = (rot === 90 || rot === 270) ? img.width : img.height;
+  const rx = sw / c.width, ry = sh / c.height;
+  const cx = (edCtx.box.x - c.offsetLeft) * rx, cy = (edCtx.box.y - c.offsetTop) * ry, cw = edCtx.box.w * rx, ch = edCtx.box.h * ry;
+  const outScale = Math.min(1, edCtx.maxDim / Math.max(cw, ch));
+  const out = document.createElement('canvas'); out.width = Math.max(1, Math.round(cw * outScale)); out.height = Math.max(1, Math.round(ch * outScale));
+  const octx = out.getContext('2d'); octx.filter = getFilterCss(edCtx.filter);
+  const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sh;
+  const tctx = tmp.getContext('2d'); tctx.translate(sw / 2, sh / 2); tctx.rotate((rot * Math.PI) / 180); tctx.drawImage(img, -img.width / 2, -img.height / 2);
+  octx.drawImage(tmp, cx, cy, cw, ch, 0, 0, out.width, out.height);
+  const dataUrl = out.toDataURL('image/jpeg', 0.9);
+  if (edCtx.target === 'userAvatar') {
+    state.userProfile.avatar = dataUrl;
   } else {
-    initSnsBgAndBubbleCustomizer();
+    const chObj = getChar(edCtx.charId);
+    if (edCtx.target === 'avatar') chObj.avatar = dataUrl;
+    else if (edCtx.target === 'portrait') chObj.portrait = dataUrl;
+    else if (edCtx.target === 'banner') chObj.banner = dataUrl;
+    else if (edCtx.target === 'album') { chObj.album = chObj.album || ['', '', '']; chObj.album[edCtx.index] = dataUrl; }
   }
-})();
-/* ================= 🫐 新增【蓝莓酱】白边手账贴纸 ================= */
-(function () {
-  if (typeof PRESET_STICKERS !== 'undefined' && !PRESET_STICKERS.some(s => s.id === 'blueberry_jam')) {
-    PRESET_STICKERS.push({
-      id: 'blueberry_jam',
-      name: '蓝莓酱',
-      render: () => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-        <g class="sticker-white-diecut">
-          <!-- 玻璃罐身 -->
-          <rect x="24" y="34" width="52" height="54" rx="14" fill="#F4F0FA" stroke="#5E4D8C" stroke-width="2.5"/>
-          <!-- 罐内浓稠蓝莓果酱 -->
-          <path d="M26.5 48 Q38 45 50 48 T73.5 48 V74 A11.5 11.5 0 0 1 62 85.5 H38 A11.5 11.5 0 0 1 26.5 74 Z" fill="#7866B8"/>
-          <!-- 果酱里的蓝莓果粒高光 -->
-          <circle cx="37" cy="76" r="4" fill="#53428E" opacity="0.65"/>
-          <circle cx="62" cy="74" r="4.5" fill="#53428E" opacity="0.65"/>
-          <circle cx="48" cy="80" r="3.5" fill="#53428E" opacity="0.55"/>
-          <!-- 复古手账小标签 -->
-          <rect x="33" y="54" width="34" height="20" rx="4" fill="#FFFDF8" stroke="#9B89CC" stroke-width="1.5"/>
-          <!-- 标签上的迷你蓝莓图案 -->
-          <circle cx="50" cy="64" r="5.5" fill="#6E5CB0"/>
-          <path d="M47 59 L48.5 56.5 L50 58.5 L51.5 56.5 L53 59 Z" fill="#46377A"/>
-          <circle cx="48.2" cy="62.2" r="1.3" fill="#DCD4F7"/>
-          <!-- 玻璃罐左侧高光条 -->
-          <path d="M30 42 V74" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
-          <!-- 复古碎花/波点布艺瓶盖 -->
-          <path d="M21 24 Q50 18 79 24 L82 35 Q66 39 50 36 Q34 39 18 35 Z" fill="#B5A4E3" stroke="#5E4D8C" stroke-width="2.3" stroke-linejoin="round"/>
-          <circle cx="32" cy="28" r="1.8" fill="#FFF"/>
-          <circle cx="50" cy="26" r="1.8" fill="#FFF"/>
-          <circle cx="68" cy="28" r="1.8" fill="#FFF"/>
-          <!-- 瓶口小麻绳蝴蝶结 -->
-          <path d="M23 35 Q50 38 77 35" stroke="#DF9B6D" stroke-width="2.8" fill="none" stroke-linecap="round"/>
-          <path d="M50 36 L43 42 M50 36 L57 42" stroke="#DF9B6D" stroke-width="2.4" stroke-linecap="round"/>
-        </g>
-      </svg>`
-    });
-  }
+  saveState(); closeImageEditor(); renderChatHeader(); renderMessages(false); renderHall(); renderSns(); renderSettingsTabs();
+}
 
-  if (typeof renderPresetStickerGrid === 'function') {
-    renderPresetStickerGrid();
-  }
-})();
-/* ================= 📱 手机端触控拖拽（贴纸 + 裁剪框）& 细节修复补丁 ================= */
-(function () {
-  // 1. 手机端默认自动收起左侧聊天记录栏，把屏幕留给聊天窗口
-  if (window.innerWidth <= 768) {
-    window.addEventListener('DOMContentLoaded', () => {
-      setTimeout(() => {
-        const sb = document.getElementById('chatSidebar');
-        if (sb && !sb.classList.contains('collapsed')) {
-          sb.classList.add('collapsed');
-          if (typeof state !== 'undefined') state.sidebarOpen = false;
-        }
-      }, 100);
-    });
-  }
+/* ================= 9. 设置抽屉、我的人设、正则与多 API 供应商 ================= */
+function toggleSettingsDrawer() {
+  const d = document.getElementById('settingsDrawer'), open = d?.classList.toggle('open');
+  document.getElementById('navBtnSettings')?.classList.toggle('active-pill', open);
+  if (open) renderSettingsTabs();
+}
+function switchTunerTab(tab, el) {
+  document.querySelectorAll('.tuner-tab').forEach(t => t.classList.remove('active'));
+  el?.classList.add('active');
+  ['params', 'persona', 'regex', 'api'].forEach(k => { const b = document.getElementById(`tuner-${k}`); if (b) b.style.display = k === tab ? 'flex' : 'none'; });
+  renderSettingsTabs();
+}
+function openPersonaTab() {
+  const d = document.getElementById('settingsDrawer');
+  if (!d?.classList.contains('open')) toggleSettingsDrawer();
+  switchTunerTab('persona', document.querySelectorAll('.tuner-tab')[1]);
+}
 
-  // 2. 统一鼠标 & 手机手指坐标提取器
-  function getClientXY(e) {
-    if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
-    return { x: e.clientX, y: e.clientY };
-  }
-
-  // 3. 重写贴纸拖拽：同时支持电脑鼠标 + 手机单指拖动
-  window.startDragSticker = function (ev, page, id) {
-    if (ev.cancelable) ev.preventDefault();
-    ev.stopPropagation();
-    selectSticker(page, id);
-    const stk = (state.stickers[page] || []).find(s => s.id === id);
-    if (!stk) return;
-    const start = getClientXY(ev);
-    const startX = start.x - stk.x, startY = start.y - stk.y;
-
-    const onMove = m => {
-      if (m.cancelable) m.preventDefault();
-      const pt = getClientXY(m);
-      stk.x = pt.x - startX;
-      stk.y = pt.y - startY;
-      window.renderAllStickers();
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      window.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', onUp);
-      saveState();
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onUp);
-  };
-
-  // 让 renderAllStickers 同时绑定 onmousedown 和 ontouchstart
-  const prevRenderStickers = window.renderAllStickers;
-  window.renderAllStickers = function () {
-    prevRenderStickers.apply(this, arguments);
-    ['canvas-chat', 'canvas-hall', 'canvas-sns'].forEach(cid => {
-      const canvas = document.getElementById(cid);
-      if (!canvas) return;
-      canvas.querySelectorAll('.sticker-item').forEach(el => {
-        if (el.onmousedown && !el.ontouchstart) {
-          el.ontouchstart = el.onmousedown;
-        }
-      });
-    });
-  };
-
-  // 4. 给拍立得裁剪框补充手机端触控拖动与缩放
-  const box = document.getElementById('cropBox');
-  const handle = document.getElementById('cropHandle');
-  if (box && handle) {
-    box.addEventListener('touchstart', e => {
-      if (e.target === handle) return;
-      if (e.cancelable) e.preventDefault();
-      const st = getClientXY(e);
-      const sx = st.x - cropRect.x, sy = st.y - cropRect.y;
-      const mv = m => {
-        if (m.cancelable) m.preventDefault();
-        const pt = getClientXY(m);
-        cropRect.x = pt.x - sx; cropRect.y = pt.y - sy;
-        updateCropBoxDOM();
-      };
-      const up = () => { window.removeEventListener('touchmove', mv); window.removeEventListener('touchend', up); };
-      window.addEventListener('touchmove', mv, { passive: false });
-      window.addEventListener('touchend', up);
-    }, { passive: false });
-
-    handle.addEventListener('touchstart', e => {
-      e.stopPropagation();
-      if (e.cancelable) e.preventDefault();
-      const st = getClientXY(e);
-      const sw = cropRect.w, sh = cropRect.h;
-      const mv = m => {
-        if (m.cancelable) m.preventDefault();
-        const pt = getClientXY(m);
-        cropRect.w = Math.max(40, sw + (pt.x - st.x));
-        cropRect.h = edRatio ? cropRect.w / edRatio : Math.max(40, sh + (pt.y - st.y));
-        updateCropBoxDOM();
-      };
-      const up = () => { window.removeEventListener('touchmove', mv); window.removeEventListener('touchend', up); };
-      window.addEventListener('touchmove', mv, { passive: false });
-      window.addEventListener('touchend', up);
-    }, { passive: false });
-  }
-})();
-/* ================= 🔌 API 供应商强化补丁：一键拉取模型 + Key自动净化防报错 ================= */
-(function () {
-  // 1. 强力净化 API Key 和 URL（彻底消灭 non ISO-8859-1 报错）
-  function sanitizeAscii(str) {
-    return String(str || '').replace(/[^\x21-\x7E]/g, '').trim();
-  }
-
-  // 2. 拦截原生 fetch，自动清洗 Authorization 请求头并给出友好中文提示
-  const origFetch = window.fetch;
-  window.fetch = async function (resource, config) {
-    if (config && config.headers && config.headers.Authorization) {
-      const rawAuth = String(config.headers.Authorization);
-      const tokenPart = rawAuth.replace(/^Bearer\s+/i, '');
-      const cleanToken = sanitizeAscii(tokenPart);
-      if (!cleanToken) {
-        throw new Error('API Key 格式不对哦！里面可能只包含中文或空格，请重新复制纯英文 sk- 开头的密钥~');
-      }
-      config.headers.Authorization = 'Bearer ' + cleanToken;
-    }
-    return origFetch.call(this, resource, config);
-  };
-
-  // 3. 自动推导 /v1/models 接口地址
-  function getModelsEndpoint(chatUrl) {
-    const clean = sanitizeAscii(chatUrl);
-    if (!clean) return '';
-    if (clean.endsWith('/chat/completions')) {
-      return clean.replace(/\/chat\/completions$/, '/models');
-    }
-    if (clean.endsWith('/v1')) return clean + '/models';
-    return clean.replace(/\/+$/, '') + '/v1/models';
-  }
-
-  // 4. 一键拉取模型列表
-  window.fetchProviderModels = async function (idx, btnEl) {
-    const p = state.providers[idx];
-    if (!p) return;
-    const cleanUrl = sanitizeAscii(p.url);
-    const cleanKey = sanitizeAscii(p.key);
-
-    if (!cleanUrl) return alert('请先填写 API URL（例如 https://api.openai.com/v1/chat/completions）哦~');
-    if (!cleanKey) return alert('请先填写纯英文的 API Key（不能包含中文或空格）哦~');
-
-    // 顺便帮用户把框里的脏字符洗干净保存
-    p.url = cleanUrl;
-    p.key = cleanKey;
-    saveState();
-
-    const modelsUrl = getModelsEndpoint(cleanUrl);
-    const oldText = btnEl.textContent;
-    btnEl.textContent = '⏳ 拉取中...';
-    btnEl.disabled = true;
-
-    try {
-      const res = await origFetch(modelsUrl, {
-        method: 'GET',
-        headers: { 'Authorization': 'Bearer ' + cleanKey }
-      });
-      if (!res.ok) {
-        const errTxt = await res.text();
-        throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 120)}`);
-      }
-      const data = await res.json();
-      const list = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
-      const modelIds = list.map(m => m.id || m).filter(Boolean).sort();
-
-      if (!modelIds.length) {
-        alert('接口连接成功，但没有返回可用模型列表，你可以继续手动输入模型名~');
-      } else {
-        p._fetchedModels = modelIds;
-        if (!modelIds.includes(p.model)) p.model = modelIds[0];
-        saveState();
-        window.renderProviders();
-        if (typeof renderChatHeader === 'function') renderChatHeader();
-        showSaveToast(`✨ 成功抓到 ${modelIds.length} 个模型！`);
-      }
-    } catch (err) {
-      alert('拉取模型失败啦 (´；ω；`)\n原因：' + err.message + '\n\n提示：部分中转站不支持 /models 接口，直接在下方输入框手动填模型名也能正常聊天哦！');
-    } finally {
-      btnEl.textContent = oldText;
-      btnEl.disabled = false;
-    }
-  };
-
-  // 5. 升级 API 供应商面板渲染（支持自定义名字 + 一键拉取 + 下拉选择模型）
-  window.renderProviders = function () {
-    const container = document.getElementById('tuner-api');
-    if (!container) return;
-
-    container.innerHTML = `
-      <div class="drawer-header-simple">
-        <span class="sub-hint">点击卡片启用对应 API</span>
-        <button class="btn btn-orange btn-sm" onclick="addApiProvider()">+ 新增配置</button>
+function renderSettingsTabs() {
+  const p = state.params, pBox = document.getElementById('tuner-params');
+  if (pBox) {
+    pBox.innerHTML = `
+      <div class="param-row"><div class="param-label-row"><span>Temperature (创造力)</span><span class="param-val" id="valTemp">${p.temperature}</span></div>
+        <input type="range" min="0" max="2" step="0.05" value="${p.temperature}" oninput="state.params.temperature=Number(this.value);document.getElementById('valTemp').textContent=this.value;saveState();"></div>
+      <div class="param-row"><div class="param-label-row"><span>Top P (核采样)</span><span class="param-val" id="valTopP">${p.top_p}</span></div>
+        <input type="range" min="0" max="1" step="0.05" value="${p.top_p}" oninput="state.params.top_p=Number(this.value);document.getElementById('valTopP').textContent=this.value;saveState();"></div>
+      <div class="param-row"><div class="param-label-row"><span>Max Tokens (回复长度)</span><span class="param-val" id="valTok">${p.max_tokens}</span></div>
+        <input type="range" min="128" max="4096" step="64" value="${p.max_tokens}" oninput="state.params.max_tokens=Number(this.value);document.getElementById('valTok').textContent=this.value;saveState();"></div>
+      <div class="param-row"><div class="param-label-row"><span>上下文记忆条数</span><span class="param-val" id="valCtx">${p.contextLimit}</span></div>
+        <input type="range" min="4" max="60" step="2" value="${p.contextLimit}" oninput="state.params.contextLimit=Number(this.value);document.getElementById('valCtx').textContent=this.value;saveState();"></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer;">
+        <input type="checkbox" ${p.stream ? 'checked' : ''} onchange="state.params.stream=this.checked;saveState();"> 启用流式打字机输出 (Stream)
+      </label>
+      <div class="param-row"><span class="param-label-row">全局前置指令 (System Prefix)</span>
+        <textarea class="sns-textarea" style="min-height:60px;" oninput="state.params.systemPrefix=this.value;saveState();">${escapeHtml(p.systemPrefix)}</textarea>
       </div>
-      ${state.providers.map((p, i) => {
-        const isDemo = p.id === 'p_demo';
-        const models = Array.isArray(p._fetchedModels) ? p._fetchedModels : [];
-        return `
-        <div class="provider-card ${p.id === state.activeProviderId ? 'active-provider' : ''}" onclick="state.activeProviderId='${p.id}';saveState();window.renderProviders();renderChatHeader()">
-          <div class="drawer-header-simple" style="gap:6px;">
-            <input class="text-input-sm" style="font-weight:800;padding:4px 8px;" value="${escapeHtml(p.name)}" placeholder="配置备注名" onclick="event.stopPropagation()" oninput="state.providers[${i}].name=this.value;saveState()">
-            ${state.providers.length > 1 ? `<button class="icon-tiny-btn" title="删除此配置" onclick="event.stopPropagation();state.providers.splice(${i},1);saveState();window.renderProviders()">✕</button>` : ''}
-          </div>
-          ${isDemo ? `<div class="sub-hint" style="padding:4px 2px;">无需联网和 Key，适合测试排版与贴纸功能~</div>` : `
-            <input class="text-input-sm" value="${escapeHtml(p.url)}" placeholder="接口地址 (如 https://.../v1/chat/completions)" onclick="event.stopPropagation()" oninput="state.providers[${i}].url=this.value.trim();saveState()">
-            <input class="text-input-sm" type="password" value="${escapeHtml(p.key)}" placeholder="粘贴 API Key (纯英文 sk-...)" onclick="event.stopPropagation()" oninput="state.providers[${i}].key=this.value.replace(/[^\\x21-\\x7E]/g,'');saveState();renderChatHeader()">
-            
-            <div style="display:flex;gap:6px;align-items:center;" onclick="event.stopPropagation()">
-              <input class="text-input-sm" style="flex:1;" value="${escapeHtml(p.model)}" placeholder="模型名 (可手填或点右侧拉取)" oninput="state.providers[${i}].model=this.value.trim();saveState();renderChatHeader()">
-              <button type="button" class="btn btn-purple btn-sm" onclick="fetchProviderModels(${i}, this)">🔄 拉取模型</button>
-            </div>
-
-            ${models.length ? `
-              <select class="text-input-sm" style="cursor:pointer;font-weight:600;" onclick="event.stopPropagation()" onchange="state.providers[${i}].model=this.value;saveState();window.renderProviders();renderChatHeader()">
-                ${models.map(m => `<option value="${escapeHtml(m)}" ${m === p.model ? 'selected' : ''}>🤖 ${escapeHtml(m)}</option>`).join('')}
-              </select>
-            ` : ''}
-          `}
+      <div class="cyber-setting-addon-card">
+        <div class="cyber-setting-addon-title">🎨 气泡配色预设 & 自定义</div>
+        <div class="bubble-preset-grid">
+          ${BUBBLE_PRESETS.map((bp, idx) => `<button class="bubble-preset-btn" onclick="applyBubblePreset(${idx})"><span class="bubble-preset-dots"><i style="background:${bp.meBg}"></i><i style="background:${bp.otherBg}"></i></span>${bp.name}</button>`).join('')}
         </div>
-      `;}).join('')}`;
-  };
-
-  // 立即刷新一次当前面板
-  if (document.getElementById('tuner-api')) {
-    window.renderProviders();
-  }
-})();
-/* ================= 📱 手机端贴纸触控拖拽兼容桥梁（粘贴到 app.js 最末尾） ================= */
-(function enableMobileStickerTouch() {
-  let draggingSticker = null;
-
-  function forwardTouchAsMouse(touchEvent, mouseType) {
-    const touch = touchEvent.changedTouches[0];
-    if (!touch) return;
-    const simulatedEvent = new MouseEvent(mouseType, {
-      bubbles: true,
-      cancelable: true,
-      view: window,
-      clientX: touch.clientX,
-      clientY: touch.clientY,
-      screenX: touch.screenX,
-      screenY: touch.screenY,
-      button: 0,
-      buttons: mouseType === 'mouseup' ? 0 : 1
-    });
-    touch.target.dispatchEvent(simulatedEvent);
+        <div class="cyber-setting-row"><span>我的气泡(底/字)</span><div class="btn-group">
+          <input type="color" value="${state.bubbleStyle.meBg || '#FBE6DA'}" onchange="state.bubbleStyle.meBg=this.value;applyBubbleColors();saveState();">
+          <input type="color" value="${state.bubbleStyle.meText || '#3A3248'}" onchange="state.bubbleStyle.meText=this.value;applyBubbleColors();saveState();">
+        </div></div>
+        <div class="cyber-setting-row"><span>TA 的气泡(底/字)</span><div class="btn-group">
+          <input type="color" value="${state.bubbleStyle.otherBg || '#EAE3F8'}" onchange="state.bubbleStyle.otherBg=this.value;applyBubbleColors();saveState();">
+          <input type="color" value="${state.bubbleStyle.otherText || '#3A3248'}" onchange="state.bubbleStyle.otherText=this.value;applyBubbleColors();saveState();">
+        </div></div>
+        <div class="cyber-setting-row">
+          <button class="cyber-mini-btn" onclick="state.bubbleStyle={meBg:'',meText:'',otherBg:'',otherText:''};applyBubbleColors();saveState();renderSettingsTabs();">恢复默认气泡</button>
+          <label class="cyber-mini-btn" style="cursor:pointer;">📥 导入备份<input type="file" accept=".json" hidden onchange="importBackupJson(event)"></label>
+        </div>
+      </div>
+      <div class="cyber-setting-addon-card">
+        <div class="cyber-setting-addon-title">🖼️ 全站背景壁纸工坊</div>
+        ${[['outer', '聊天框外底部背景'], ['chat', '聊天框内背景'], ['snsOuter', 'SNS 框外底部背景'], ['snsInner', 'SNS 框内背景']].map(([k, label]) => `
+          <div class="bg-setting-item">
+            <div class="cyber-setting-row"><span>${label}</span><div class="btn-group">
+              <label class="cyber-mini-btn" style="cursor:pointer;">🖼️ 上传<input type="file" accept="image/*" hidden onchange="uploadBgImage('${k}',event)"></label>
+              <button class="cyber-mini-btn" onclick="clearBgImage('${k}')">清除</button></div></div>
+            <input type="range" min="0" max="1" step="0.05" value="${state.backgrounds[k]?.opacity ?? 0.35}" oninput="updateBgOpacity('${k}',this.value)">
+          </div>`).join('')}
+      </div>`;
   }
 
-  // 1. 手指按住贴纸（或裁剪框）时
-  document.addEventListener('touchstart', function (e) {
-    const target = e.target.closest('.sticker-item, #cropBox, #cropHandle');
-    if (!target) return;
-    draggingSticker = target;
-    forwardTouchAsMouse(e, 'mousedown');
-  }, { passive: false });
-
-  // 2. 手指拖动贴纸时（阻止网页跟着滚动，丝滑跟随手指！）
-  document.addEventListener('touchmove', function (e) {
-    if (!draggingSticker) return;
-    e.preventDefault(); 
-    forwardTouchAsMouse(e, 'mousemove');
-  }, { passive: false });
-
-  // 3. 手指松开时
-  document.addEventListener('touchend', function (e) {
-    if (!draggingSticker) return;
-    forwardTouchAsMouse(e, 'mouseup');
-    draggingSticker = null;
-  }, { passive: false });
-
-  document.addEventListener('touchcancel', function (e) {
-    if (!draggingSticker) return;
-    forwardTouchAsMouse(e, 'mouseup');
-    draggingSticker = null;
-  }, { passive: false });
-})();
-/* ================= 📱 手机端贴纸触控拖拽增强版（替换掉 app.js 最末尾旧的那段） ================= */
-(function enableMobileStickerTouchV2() {
-  let draggingSticker = null;
-
-  function forwardTouchAsMouse(touchEvent, mouseType) {
-    const touch = touchEvent.changedTouches[0] || touchEvent.touches[0];
-    if (!touch) return;
-    const targetEl = draggingSticker || touch.target;
-    const simulatedEvent = new MouseEvent(mouseType, {
-      bubbles: true,
-      cancelable: true,
-      view: window,
-      clientX: touch.clientX,
-      clientY: touch.clientY,
-      screenX: touch.screenX,
-      screenY: touch.screenY,
-      button: 0,
-      buttons: mouseType === 'mouseup' ? 0 : 1
-    });
-    targetEl.dispatchEvent(simulatedEvent);
+  const uBox = document.getElementById('tuner-persona'), u = state.userProfile || DEFAULT_STATE.userProfile;
+  if (uBox) {
+    uBox.innerHTML = `
+      <div class="cyber-setting-addon-card">
+        <div class="cyber-setting-addon-title">🎀 我的手账名片 (User Persona)</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="msg-avatar" style="width:54px;height:54px;" onclick="openImageEditor('userAvatar')">${u.avatar ? `<img src="${u.avatar}">` : '🌸'}</div>
+          <div class="btn-group" style="flex-direction:column;align-items:flex-start;">
+            <button class="cyber-mini-btn" onclick="openImageEditor('userAvatar')">📷 上传我的头像</button>
+            ${u.avatar ? `<button class="cyber-mini-btn" onclick="state.userProfile.avatar='';saveState();renderMessages(false);renderSettingsTabs();">恢复默认🌸</button>` : ''}
+          </div>
+        </div>
+        <div class="param-row"><span class="sub-hint">我的昵称：</span>
+          <input class="text-input-sm" value="${escapeHtml(u.name)}" oninput="state.userProfile.name=this.value;saveState();renderMessages(false);"></div>
+        <div class="param-row"><span class="sub-hint">我的设定（将自动注入给 AI 认识你）：</span>
+          <textarea class="sns-textarea" placeholder="例：我是喜欢穿复古水手服、随身带着橘子味润唇膏的美少女..." oninput="state.userProfile.persona=this.value;saveState();">${escapeHtml(u.persona)}</textarea></div>
+      </div>`;
   }
 
-  // 1. 手指刚碰到贴纸的一瞬间：立刻掐断浏览器默认长按/模拟鼠标，只听咱们的话！
-  window.addEventListener('touchstart', function (e) {
-    const target = e.target.closest('.sticker-item, #cropBox, #cropHandle');
-    if (!target) return;
-    if (e.cancelable) e.preventDefault(); // 关键！防止浏览器补发假 mousedown 打架
-    draggingSticker = target;
-    forwardTouchAsMouse(e, 'mousedown');
-  }, { passive: false, capture: true });
-
-  // 2. 手指在屏幕任何地方滑动（哪怕滑出贴纸范围）都死死锁住目标！
-  window.addEventListener('touchmove', function (e) {
-    if (!draggingSticker) return;
-    if (e.cancelable) e.preventDefault();
-    forwardTouchAsMouse(e, 'mousemove');
-  }, { passive: false, capture: true });
-
-  // 3. 手指抬起或被打断时干净收尾
-  function endTouch(e) {
-    if (!draggingSticker) return;
-    forwardTouchAsMouse(e, 'mouseup');
-    draggingSticker = null;
+  const rBox = document.getElementById('tuner-regex');
+  if (rBox) {
+    rBox.innerHTML = `<button class="btn btn-purple btn-sm" onclick="addRegexRule()">+ 新增正则美化规则</button>` +
+      state.regexRules.map(r => `<div class="regex-card"><div style="display:flex;justify-content:space-between;align-items:center;"><label style="font-weight:700;"><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleRegex('${r.id}')"> ${escapeHtml(r.name)}</label><button class="icon-tiny-btn" onclick="deleteRegex('${r.id}')">✕</button></div><div class="sub-hint">匹配：<code>${escapeHtml(r.pattern)}</code></div></div>`).join('');
   }
-  window.addEventListener('touchend', endTouch, { passive: false, capture: true });
-  window.addEventListener('touchcancel', endTouch, { passive: false, capture: true });
-})();
 
+  const aBox = document.getElementById('tuner-api');
+  if (aBox) {
+    aBox.innerHTML = `<button class="btn btn-orange btn-sm" onclick="addProvider()">+ 新增 API 节点</button>` +
+      state.providers.map(pv => `<div class="provider-card ${pv.id === state.activeProviderId ? 'active-provider' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="cursor:pointer;" onclick="selectProvider('${pv.id}')">${pv.id === state.activeProviderId ? '⚡ ' : '○ '}${escapeHtml(pv.name)}</strong>
+          <div class="btn-group">
+            <button class="cyber-mini-btn" onclick="testProvider('${pv.id}', this)">⚡ 测试</button>
+            ${state.providers.length > 1 ? `<button class="icon-tiny-btn" onclick="deleteProvider('${pv.id}')">✕</button>` : ''}
+          </div>
+        </div>
+        <input class="text-input-sm" placeholder="节点名称" value="${escapeHtml(pv.name)}" oninput="updateProvider('${pv.id}','name',this.value)">
+        <input class="text-input-sm" placeholder="Base URL" value="${escapeHtml(pv.baseUrl)}" oninput="updateProvider('${pv.id}','baseUrl',this.value)">
+        <input class="text-input-sm" type="password" placeholder="API Key" value="${escapeHtml(pv.apiKey)}" oninput="updateProvider('${pv.id}','apiKey',this.value)">
+        <div style="display:flex;gap:6px;">
+          <input class="text-input-sm" placeholder="模型名" value="${escapeHtml(pv.model)}" oninput="updateProvider('${pv.id}','model',this.value)">
+          <button class="cyber-mini-btn" style="flex-shrink:0;" onclick="fetchProviderModels('${pv.id}', this)">🔍 拉取</button>
+        </div>
+        ${(pv.modelsCache && pv.modelsCache.length) ? `<select class="text-input-sm" onchange="updateProvider('${pv.id}','model',this.value);renderSettingsTabs();"><option value="">-- 快速选择已拉取模型 (${pv.modelsCache.length}) --</option>${pv.modelsCache.map(m => `<option value="${escapeHtml(m)}" ${m === pv.model ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}</select>` : ''}
+        ${pv.id !== state.activeProviderId ? `<button class="btn btn-ghost btn-sm" onclick="selectProvider('${pv.id}')">启用此节点</button>` : ''}
+      </div>`).join('');
+  }
+}
+
+async function fetchProviderModels(id, btn) {
+  const pv = state.providers.find(x => x.id === id);
+  if (!pv || !pv.baseUrl || !pv.apiKey) return alert('请先填写 Base URL 和 API Key 哦~');
+  const oldText = btn.textContent; btn.textContent = '⏳...';
+  try {
+    const res = await fetch(pv.baseUrl.replace(/\/+$/, '') + '/models', { headers: { 'Authorization': `Bearer ${pv.apiKey}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const list = (data.data || []).map(x => x.id).filter(Boolean).sort();
+    if (!list.length) throw new Error('未返回模型列表');
+    pv.modelsCache = list;
+    saveState(); renderSettingsTabs();
+  } catch (e) { alert(`拉取失败：${e.message}`); btn.textContent = oldText; }
+}
+
+async function testProvider(id, btn) {
+  const pv = state.providers.find(x => x.id === id);
+  if (!pv || !pv.baseUrl || !pv.apiKey) return alert('请先填写 Base URL 和 API Key 哦~');
+  const t0 = performance.now(); btn.textContent = '⏳...';
+  try {
+    const res = await fetch(pv.baseUrl.replace(/\/+$/, '') + '/models', { headers: { 'Authorization': `Bearer ${pv.apiKey}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const ms = Math.round(performance.now() - t0);
+    btn.textContent = `✓ ${ms}ms`;
+  } catch (e) { btn.textContent = '✕ 失败'; alert(`连接测试失败：${e.message}`); }
+}
+
+function selectProvider(id) { state.activeProviderId = id; saveState(); renderSettingsTabs(); renderChatHeader(); }
+function updateProvider(id, k, v) { const pv = state.providers.find(x => x.id === id); if (pv) pv[k] = v; saveState(); renderChatHeader(); }
+function addProvider() { const id = 'pv_' + Date.now(); state.providers.push({ id, name: '新 API 节点', baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini', modelsCache: [] }); state.activeProviderId = id; saveState(); renderSettingsTabs(); renderChatHeader(); }
+function deleteProvider(id) { if (state.providers.length <= 1) return; state.providers = state.providers.filter(p => p.id !== id); if (state.activeProviderId === id) state.activeProviderId = state.providers[0].id; saveState(); renderSettingsTabs(); renderChatHeader(); }
+function addRegexRule() { const name = prompt('规则名称：', '新正则美化'), pattern = prompt('匹配正则：'), replacement = prompt('替换为 HTML：', '<span class="rp-action">$1</span>'); if (!name || !pattern) return; state.regexRules.push({ id: 'rx_' + Date.now(), name, pattern, replacement: replacement || '$1', enabled: true }); saveState(); renderSettingsTabs(); renderMessages(false); }
+function toggleRegex(id) { const r = state.regexRules.find(x => x.id === id); if (r) r.enabled = !r.enabled; saveState(); renderMessages(false); }
+function deleteRegex(id) { state.regexRules = state.regexRules.filter(r => r.id !== id); saveState(); renderSettingsTabs(); renderMessages(false); }
+
+window.addEventListener('DOMContentLoaded', initApp);
