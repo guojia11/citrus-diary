@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>✦ 柑橘与蓝莓 · 复古日乙手账 AI 终端 v5.2 ✦</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='38' cy='58' r='26' fill='%23F79454' stroke='%23B8531E' stroke-width='4'/><circle cx='66' cy='46' r='22' fill='%237566B8' stroke='%233E3273' stroke-width='4'/><path d='M38 30 Q48 16 60 22' stroke='%234D913C' stroke-width='6' fill='none' stroke-linecap='round'/></svg>">
+  <title>✦ 柑橘与蓝莓 · 复古日乙手账 AI 终端 v4 ✦</title>
   <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 </head>
 <body>
 
@@ -16,7 +17,7 @@
   </div>
   <nav class="topbar-center-nav">
     <button class="btn btn-ghost btn-sm" id="navBtnChar" onclick="toggleOverlayPage('hall')">🎭 换角色</button>
-    <button class="btn btn-ghost btn-sm" id="navBtnWorldbook" onclick="toggleOverlayPage('worldbook')">📖 世界书</button>
+    <button class="btn btn-ghost btn-sm" id="navBtnWorldbook" onclick="toggleWorldbookDrawer()">📖 世界书</button>
     <button class="btn btn-ghost btn-sm" id="navBtnSettings" onclick="toggleSettingsDrawer()">🎛️ 参数与API</button>
     <button class="btn btn-ghost btn-sm" id="navBtnStickers" onclick="toggleStickerDrawer()">✦ 贴贴纸</button>
   </nav>
@@ -37,7 +38,7 @@
     <div class="session-list" id="sessionList"></div>
     <div class="sidebar-footer">
       <button class="btn btn-ghost btn-sm" onclick="openCurrentCharSNS()">📱 打开 TA 的 SNS 主页</button>
-      <button class="btn btn-ghost btn-sm" onclick="exportChatJSON()">💾 导出全站备份 JSON</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportChatJSON()">💾 导出记录 JSON</button>
     </div>
   </aside>
 
@@ -55,23 +56,11 @@
         <button class="btn btn-ghost btn-sm" onclick="rerollLastMessage()">🎲 重生成</button>
       </div>
     </div>
-
     <div class="chat-messages" id="chatMessages"></div>
-
     <div class="chat-input-area">
-      <div class="quick-pills-bar">
-        <button class="quick-pill" onclick="sendQuickPrompt('（请顺着刚才的氛围自然继续往下写）')">✨ 继续</button>
-        <button class="quick-pill" onclick="sendQuickPrompt('（请着重描摹此刻 TA 细腻的内心独白与微表情）')">💭 心理描写</button>
-        <button class="quick-pill" onclick="sendQuickPrompt('（请自然推进到下一个心动场景或小事件）')">🎬 推进剧情</button>
-        <button class="quick-pill" onclick="sendQuickPrompt('（请附带一个 ```html 代码块，绘制一张复古日系手账风格的心动纪念小票或便签卡片，包含日期与一句心动台词）')">🧾 纪念小票</button>
-      </div>
-      <div class="pending-images-bar" id="pendingImagesBar"></div>
       <div class="chat-input-row">
-        <label class="btn btn-ghost btn-sm upload-chat-img-btn" title="发送图片 (Vision)">
-          🖼️<input type="file" accept="image/*" multiple hidden onchange="handleChatImageUpload(event)">
-        </label>
-        <textarea class="chat-textarea" id="chatInput" rows="2" placeholder="和 TA 聊点什么吧...（支持发图、自动渲染 ```html 纪念卡片）" onkeydown="handleChatKeydown(event)"></textarea>
-        <button class="btn btn-orange" id="btnSendOrStop" onclick="handleSendOrStop()">发送 ✦</button>
+        <textarea class="chat-textarea" id="chatInput" rows="2" placeholder="和 TA 聊点什么吧...（支持 Markdown / HTML / LaTeX 公式）" onkeydown="handleChatKeydown(event)"></textarea>
+        <button class="btn btn-orange" onclick="sendMessage()">发送 ✦</button>
       </div>
     </div>
   </main>
@@ -79,17 +68,11 @@
 
 <!-- 浮层1：选人大厅 -->
 <section class="overlay-page" id="overlay-hall">
+  <div class="sticker-canvas" id="canvas-hall"></div>
   <div class="hall-container">
-    <div class="sticker-canvas sticker-canvas-flow" id="canvas-hall"></div>
     <div class="hall-top-bar">
-      <div class="btn-group-wrap">
-        <button class="btn btn-ghost btn-sm" onclick="closeAllOverlays()">◀ 返回聊天界面</button>
-        <label class="btn btn-purple btn-sm" style="cursor:pointer;">
-          📥 导入角色卡 JSON（兼容酒馆 V1/V2）
-          <input type="file" accept=".json,application/json" multiple hidden onchange="importCharCardJson(event)">
-        </label>
-      </div>
-      <span class="sub-hint">点击闪卡进入 SNS 主页，点 📤 可导出单张角色卡 JSON</span>
+      <button class="btn btn-ghost btn-sm" onclick="closeAllOverlays()">◀ 返回聊天界面</button>
+      <span class="sub-hint">点击角色卡进入 TA 的 SNS 主页，或直接点“直接开聊”</span>
     </div>
     <div class="hall-cards-row" id="hallCardsRow"></div>
   </div>
@@ -98,8 +81,8 @@
 <!-- 浮层2：SNS 主页 -->
 <section class="overlay-page" id="overlay-sns">
   <div id="cyber-sns-custom-bg-layer"></div>
+  <div class="sticker-canvas" id="canvas-sns"></div>
   <div class="sns-container">
-    <div class="sticker-canvas sticker-canvas-flow" id="canvas-sns"></div>
     <div class="sns-top-nav">
       <div class="btn-group">
         <button class="btn btn-ghost btn-sm" onclick="toggleOverlayPage('hall')">◀ 返回选人大厅</button>
@@ -127,55 +110,29 @@
   </div>
 </section>
 
-<!-- 浮层3：独立世界书 (Worldbook / Lorebook) -->
-<section class="overlay-page" id="overlay-worldbook">
-  <div class="wb-container">
-    <div class="sticker-canvas sticker-canvas-flow" id="canvas-worldbook"></div>
-    <div class="hall-top-bar">
-      <div class="btn-group-wrap">
-        <button class="btn btn-ghost btn-sm" onclick="closeAllOverlays()">◀ 返回聊天界面</button>
-        <span class="brand-badge">📖 复古手账世界书 (Worldbook)</span>
-      </div>
-      <div class="btn-group-wrap">
-        <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-          📥 导入世界书 JSON
-          <input type="file" accept=".json,application/json" hidden onchange="importWorldbookJson(event)">
-        </label>
-        <button class="btn btn-ghost btn-sm" onclick="exportWorldbookJson()">📤 导出当前世界书</button>
-        <button class="btn btn-orange btn-sm" onclick="addWbEntry()">＋ 新建词条</button>
-      </div>
-    </div>
-
-    <div class="retro-frame wb-toolbar-card">
-      <div class="wb-scope-row">
-        <div class="btn-group-wrap">
-          <button class="btn btn-sm" id="wbScopeGlobalBtn" onclick="setWbScope('global')">🌐 全局通用世界书</button>
-          <button class="btn btn-sm" id="wbScopeCharBtn" onclick="setWbScope('char')">🎭 角色专属世界书</button>
-          <select class="text-input-sm wb-char-select" id="wbCharSelect" onchange="setWbCharId(this.value)" style="display:none;width:auto;min-width:150px;"></select>
-        </div>
-        <input class="text-input-sm wb-search-input" id="wbSearchInput" placeholder="🔍 搜索词条标题、关键词或内容..." oninput="renderWorldbook()">
-      </div>
-      <div class="sub-hint" id="wbScopeHint">🌐 全局词条在和任何角色聊天时都会生效；🔵常驻 会一直注入，🟢关键词 会在聊到对应词语时自动触发。</div>
-    </div>
-
-    <div class="wb-entries-list" id="wbEntriesList"></div>
+<!-- 独立右侧抽屉：📖 世界书 -->
+<aside class="retro-frame settings-drawer" id="worldbookDrawer">
+  <div class="drawer-header">
+    <strong>📖 手账世界书（常驻 & 关键词触发）</strong>
+    <button class="icon-tiny-btn" onclick="toggleWorldbookDrawer()">✕</button>
   </div>
-</section>
+  <div class="tuner-body" id="worldbookBody"></div>
+</aside>
 
-<!-- 右侧抽屉：参数 / 我的名片 / 正则 / 多供应商 API -->
+<!-- 右侧抽屉：参数 / 我的设定 / 正则 / 多供应商 API -->
 <aside class="retro-frame settings-drawer" id="settingsDrawer">
   <div class="drawer-header">
-    <strong>🎛️ 手账调音台 & API</strong>
+    <strong>🎛️ 参数调音台 & API</strong>
     <button class="icon-tiny-btn" onclick="toggleSettingsDrawer()">✕</button>
   </div>
   <div class="tuner-tabs">
-    <div class="tuner-tab active" onclick="switchTunerTab('params', this)">参数/装扮</div>
-    <div class="tuner-tab" onclick="switchTunerTab('persona', this)">🎀 我的人设</div>
+    <div class="tuner-tab active" onclick="switchTunerTab('params', this)">参数</div>
+    <div class="tuner-tab" onclick="switchTunerTab('user', this)">👤 我的</div>
     <div class="tuner-tab" onclick="switchTunerTab('regex', this)">🔮 正则</div>
     <div class="tuner-tab" onclick="switchTunerTab('api', this)">🔌 API</div>
   </div>
   <div class="tuner-body" id="tuner-params"></div>
-  <div class="tuner-body" id="tuner-persona" style="display:none;"></div>
+  <div class="tuner-body" id="tuner-user" style="display:none;"></div>
   <div class="tuner-body" id="tuner-regex" style="display:none;"></div>
   <div class="tuner-body" id="tuner-api" style="display:none;"></div>
 </aside>
