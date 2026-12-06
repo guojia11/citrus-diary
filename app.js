@@ -643,3 +643,171 @@ function toggleRegex(id) { const r = state.regexRules.find(x => x.id === id); if
 function deleteRegex(id) { state.regexRules = state.regexRules.filter(x => x.id !== id); saveState(); renderSettingsTabs(); renderMessages(); }
 
 window.addEventListener('DOMContentLoaded', initApp);
+/* ================= 补丁：SNS 个人页面贴纸按角色完全独立 ================= */
+(function () {
+  const getSnsCharId = () => state.editingCharId || state.currentCharId || state.chars?.[0]?.id || 'default';
+
+  function getStickerList(layer) {
+    if (!state.stickers) state.stickers = { chat: [], hall: [], sns: [], snsByChar: {} };
+    if (layer === 'sns') {
+      const cid = getSnsCharId();
+      if (!state.stickers.snsByChar) state.stickers.snsByChar = {};
+      if (!Array.isArray(state.stickers.snsByChar[cid])) state.stickers.snsByChar[cid] = [];
+      return state.stickers.snsByChar[cid];
+    }
+    if (!Array.isArray(state.stickers[layer])) state.stickers[layer] = [];
+    return state.stickers[layer];
+  }
+
+  function setStickerList(layer, list) {
+    if (!state.stickers) state.stickers = { chat: [], hall: [], sns: [], snsByChar: {} };
+    if (layer === 'sns') {
+      const cid = getSnsCharId();
+      if (!state.stickers.snsByChar) state.stickers.snsByChar = {};
+      state.stickers.snsByChar[cid] = list;
+    } else {
+      state.stickers[layer] = list;
+    }
+  }
+
+  window.addSticker = function (kind, ref) {
+    const layer = getActiveStickerLayer(), id = 'stk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const item = { id, kind, ref, x: 42 + Math.random() * 16, y: 38 + Math.random() * 16, size: 84, rotate: Math.round((Math.random() - 0.5) * 16), flipX: false, bg: '#FBE6DA', border: '#E5956C', text: '今日心动✦' };
+    getStickerList(layer).push(item);
+    selectedStickerId = id;
+    saveState();
+    renderStickersFor(layer);
+    syncStickerControls(item);
+  };
+
+  window.renderStickersFor = function (layer) {
+    const box = document.getElementById(`canvas-${layer}`);
+    if (!box) return;
+    box.innerHTML = getStickerList(layer).map(st => {
+      const inner = st.kind === 'custom'
+        ? `<img src="${state.customStickers[st.ref] || ''}" class="sticker-white-diecut" draggable="false">`
+        : (PRESET_STICKERS.find(p => p.id === st.ref) || PRESET_STICKERS[0]).render(st.bg, st.border, st.text);
+      return `<div class="sticker-item ${st.id === selectedStickerId ? 'selected' : ''}" data-id="${st.id}" data-layer="${layer}" style="left:${st.x}%;top:${st.y}%;width:${st.size || 84}px;height:${st.size || 84}px;transform:translate(-50%,-50%) rotate(${st.rotate}deg) scaleX(${st.flipX ? -1 : 1});">${inner}</div>`;
+    }).join('');
+  };
+
+  window.findSelectedSticker = function () {
+    for (const layer of ['chat', 'hall', 'sns']) {
+      const item = getStickerList(layer).find(s => s.id === selectedStickerId);
+      if (item) return { layer, item };
+    }
+    return null;
+  };
+
+  window.duplicateSelectedSticker = function () {
+    const f = findSelectedSticker();
+    if (!f) return;
+    const copy = { ...structuredClone(f.item), id: 'stk_' + Date.now(), x: Math.min(92, f.item.x + 5), y: Math.min(92, f.item.y + 5) };
+    getStickerList(f.layer).push(copy);
+    selectedStickerId = copy.id;
+    saveState();
+    renderStickersFor(f.layer);
+    syncStickerControls(copy);
+  };
+
+  window.deleteSelectedSticker = function () {
+    const f = findSelectedSticker();
+    if (!f) return;
+    setStickerList(f.layer, getStickerList(f.layer).filter(s => s.id !== f.item.id));
+    deselectSticker();
+    saveState();
+    renderStickersFor(f.layer);
+  };
+
+  window.initStickerGlobalEvents = function () {
+    let dragInfo = null;
+    document.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.sticker-item');
+      if (!el) {
+        if (!e.target.closest('#stickerDrawer') && !e.target.closest('#stickerControls') && selectedStickerId) deselectSticker();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const { id, layer } = el.dataset;
+      const item = getStickerList(layer).find(s => s.id === id);
+      if (!item) return;
+      selectedStickerId = id;
+      document.querySelectorAll('.sticker-item.selected').forEach(n => n.classList.remove('selected'));
+      el.classList.add('selected');
+      syncStickerControls(item);
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      dragInfo = { el, layer, item, parent: el.parentElement.getBoundingClientRect(), startX: e.clientX, startY: e.clientY, origX: item.x, origY: item.y };
+    });
+    document.addEventListener('pointermove', e => {
+      if (!dragInfo) return;
+      e.preventDefault();
+      dragInfo.item.x = Math.max(0, Math.min(100, dragInfo.origX + ((e.clientX - dragInfo.startX) / dragInfo.parent.width) * 100));
+      dragInfo.item.y = Math.max(0, Math.min(100, dragInfo.origY + ((e.clientY - dragInfo.startY) / dragInfo.parent.height) * 100));
+      dragInfo.el.style.left = dragInfo.item.x + '%';
+      dragInfo.el.style.top = dragInfo.item.y + '%';
+    });
+    const endDrag = () => { if (dragInfo) { dragInfo = null; saveState(); } };
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
+  };
+
+  const _origRenderSns = window.renderSns;
+  window.renderSns = function () {
+    _origRenderSns?.();
+    selectedStickerId = null;
+    syncStickerControls(null);
+    renderStickersFor('sns');
+  };
+})();
+/* ================= 补丁：SNS 主页框外背景按角色完全独立 ================= */
+(function () {
+  const getSnsCharId = () => state.editingCharId || state.currentCharId || state.chars?.[0]?.id || 'default';
+
+  function syncSnsOuterRef() {
+    if (!state.backgrounds) state.backgrounds = {};
+    if (!state.backgrounds.snsOuterByChar) state.backgrounds.snsOuterByChar = {};
+    const cid = getSnsCharId();
+    if (!state.backgrounds.snsOuterByChar[cid]) {
+      state.backgrounds.snsOuterByChar[cid] = { url: '', opacity: 0.35 };
+    }
+    state.backgrounds.snsOuter = state.backgrounds.snsOuterByChar[cid];
+  }
+
+  const _origApplyAllBackgrounds = window.applyAllBackgrounds;
+  window.applyAllBackgrounds = function () {
+    syncSnsOuterRef();
+    _origApplyAllBackgrounds?.();
+  };
+
+  const _origUploadBgImage = window.uploadBgImage;
+  window.uploadBgImage = function (key, e) {
+    if (key === 'snsOuter') syncSnsOuterRef();
+    _origUploadBgImage?.(key, e);
+  };
+
+  const _origClearBgImage = window.clearBgImage;
+  window.clearBgImage = function (key) {
+    if (key === 'snsOuter') syncSnsOuterRef();
+    _origClearBgImage?.(key);
+  };
+
+  const _origUpdateBgOpacity = window.updateBgOpacity;
+  window.updateBgOpacity = function (key, val) {
+    if (key === 'snsOuter') syncSnsOuterRef();
+    _origUpdateBgOpacity?.(key, val);
+  };
+
+  const _origRenderSettingsTabs = window.renderSettingsTabs;
+  window.renderSettingsTabs = function () {
+    syncSnsOuterRef();
+    _origRenderSettingsTabs?.();
+  };
+
+  const _origRenderSnsBg = window.renderSns;
+  window.renderSns = function () {
+    syncSnsOuterRef();
+    _origRenderSnsBg?.();
+    applyAllBackgrounds();
+  };
+})();
